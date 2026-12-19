@@ -1,0 +1,18 @@
+{
+  "title": "SHEET (working name)",
+  "sku": "cc.sht",
+  "id": "cc.sht",
+  "profile": "desk",
+  "width": 1180,
+  "height": 780,
+  "debug": false,
+  "port": 43197,
+  "spawn": [
+    "python",
+    "prod\\sht_sys\\server.py"
+  ],
+  "description": "A small spreadsheet. Plain CSV in the file cabinet, notes beside it. Slice 0, loopback only.",
+  "producer_id": "cc",
+  "producer": "CC",
+  "producer_chip": "cc"
+}

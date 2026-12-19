@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="DEX_DARK">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SHEET (working name)</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="app.css?v=4" />
+  <script src="/skins/dsc-load.js?v=5" data-rom="cc.sht" data-pick></script>
+</head>
+<body>
+  <header class="dex-shell" data-deck-chrome data-deck-drag data-deck-drag-root data-deck-controls="min,max,close">
+    <span class="dex-shell-spine" aria-hidden="true"></span>
+    <span class="chip dex-shell-chip" data-deck-menu title="cc.sht · Menu">SHT</span>
+    <button type="button" id="shelfToggle" class="shelf-toggle" aria-controls="shelf" aria-expanded="true" title="Files">Files</button>
+    <span class="title dex-shell-mark">SHEET <small>(working name)</small></span>
+    <span class="sheet-name" id="sheetName"></span>
+    <span class="spacer"></span>
+    <span class="dex-shell-tape" aria-hidden="true"></span>
+    <div data-deck-window-controls></div>
+  </header>
+  <div class="stage">
+    <aside class="shelf" id="shelf">
+      <label class="conn-label">Connection
+        <select id="connection" title="File Cabinet connection"></select>
+      </label>
+      <div class="folder-bar"><button type="button" id="folderUp" title="Up one folder">Up</button><span id="folderPath"></span></div>
+      <button type="button" id="newSheet">New sheet</button>
+      <div class="shelf-list" id="list"></div>
+    </aside>
+    <main class="work">
+      <div class="bar" role="toolbar" aria-label="Sheet">
+        <span class="grp">
+          <button type="button" data-act="row-add" title="Add a row below">+ Row</button>
+          <button type="button" data-act="row-del" title="Delete this row">&minus; Row</button>
+          <button type="button" data-act="row-up" title="Move row up">Row &uarr;</button>
+          <button type="button" data-act="row-down" title="Move row down">Row &darr;</button>
+        </span>
+        <span class="grp">
+          <button type="button" data-act="col-add" title="Add a column to the right">+ Col</button>
+          <button type="button" data-act="col-del" title="Delete this column">&minus; Col</button>
+          <button type="button" data-act="col-left" title="Move column left">Col &larr;</button>
+          <button type="button" data-act="col-right" title="Move column right">Col &rarr;</button>
+        </span>
+        <span class="grp">
+          <label class="type-label">Type
+            <select id="colType" title="Cell type for this column">
+              <option value="text">Text</option>
+              <option value="number">Number</option>
+              <option value="percent">Percent</option>
+              <option value="currency">Currency</option>
+            </select>
+          </label>
+          <button type="button" data-act="col-note" title="Column note">Note</button>
+        </span>
+        <span class="grp">
+          <button type="button" data-act="sort-asc" title="Sort rows by this column, A to Z / low to high">Sort &uarr;</button>
+          <button type="button" data-act="sort-desc" title="Sort rows by this column, Z to A / high to low">Sort &darr;</button>
+          <input type="search" id="filter" placeholder="Filter rows" spellcheck="false" autocomplete="off" title="Show only rows with this text" />
+        </span>
+        <span class="grp">
+          <button type="button" id="notesToggle" aria-pressed="false" aria-controls="notes" title="Notes about this sheet">Notes</button>
+          <button type="button" data-act="export" title="Write the values (formulas worked out) to a CSV beside this sheet">Export CSV</button>
+          <button type="button" data-act="undo" title="Undo (Ctrl+Z)">Undo</button>
+          <button type="button" data-act="redo" title="Redo (Ctrl+Y)">Redo</button>
+        </span>
+      </div>
+      <div class="fx"><span class="fx-ref" id="fxRef">A2</span><input id="fx" type="text" spellcheck="false" autocomplete="off" title="Cell contents. Start with = for a formula." /></div>
+      <section class="notes" id="notes" hidden aria-label="Sheet notes">
+        <div class="flow" id="notesFlow" contenteditable="true" spellcheck="true"></div>
+      </section>
+      <div class="grid-wrap" id="gridWrap" tabindex="0">
+        <table class="grid" id="grid"></table>
+        <p class="empty" id="empty" hidden>Open or create a sheet to begin</p>
+      </div>
+    </main>
+  </div>
+  <div class="col-tip" id="colTip" role="tooltip" hidden></div>
+  <dialog class="sht-modal" id="modal" aria-labelledby="modalTitle">
+    <form method="dialog" id="modalForm">
+      <h2 id="modalTitle"></h2>
+      <input id="modalInput" type="text" spellcheck="true" autocomplete="off" />
+      <textarea id="modalText" rows="4" spellcheck="true"></textarea>
+      <p class="sht-modal-msg" id="modalMsg" hidden></p>
+      <select id="modalPick" hidden></select>
+      <p class="sht-modal-err" id="modalErr" role="alert"></p>
+      <div class="sht-modal-actions">
+        <button type="button" id="modalCancel">Cancel</button>
+        <button type="submit" id="modalOk">OK</button>
+      </div>
+    </form>
+  </dialog>
+  <p class="status"><span id="where"></span><span id="state"></span></p>
+  <script src="grid.js?v=3"></script>
+  <script src="page.js?v=4"></script>
+  <script src="app.js?v=3"></script>
+</body>
+</html>

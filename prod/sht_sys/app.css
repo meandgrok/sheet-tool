@@ -1,0 +1,258 @@
+/* SHEET (working name) · cc.sht
+   Rules use only the --sht-* working tokens below. Each one reads a DEX skin role
+   (dsc-load.js paints the skin) and falls back to the DEX_DARK value. */
+
+:root {
+  --sht-app: var(--dex-role-app, #0e1016);
+  --sht-ink: var(--dex-role-ink, #e4e8f0);
+  --sht-mute: var(--dex-role-mute, #8b93a7);
+  --sht-panel: var(--dex-role-panel, #12151e);
+  --sht-panel-ink: var(--dex-role-panel-ink, #e4e8f0);
+  --sht-card: var(--dex-role-card, #161a24);
+  --sht-card-ink: var(--dex-role-card-ink, #e4e8f0);
+  /* grid header (letters row, names row) and the row-number gutter: the raised-panel surface and its ink,
+     the pair GTD's bin head and MED's shelf use (--*-panel-hi). Was --dex-role-panel-head, which is a heading TEXT colour (= mute). */
+  --sht-head: var(--dex-role-card, #1c2030);
+  --sht-edge: var(--dex-role-edge, rgba(120, 140, 200, 0.35));
+  --sht-edge-soft: var(--dex-role-edge-soft, rgba(120, 140, 200, 0.16));
+  --sht-hover: var(--dex-role-hover, rgba(106, 140, 255, 0.18));
+  --sht-select: var(--dex-role-select, rgba(106, 140, 255, 0.22));
+  --sht-select-mark: var(--dex-role-select-mark, #6a8cff);
+  --sht-field: var(--dex-role-field, #0e1016);
+  --sht-field-ink: var(--dex-role-field-ink, #e4e8f0);
+  --sht-field-edge: var(--dex-role-field-edge, rgba(120, 140, 200, 0.35));
+  --sht-btn: var(--dex-role-btn, #1c2030);
+  --sht-btn-ink: var(--dex-role-btn-ink, #e4e8f0);
+  --sht-btn-edge: var(--dex-role-btn-edge, rgba(120, 140, 200, 0.35));
+  --sht-btn-hover: var(--dex-role-btn-hover, rgba(106, 140, 255, 0.18));
+  --sht-btn-radius: var(--dex-role-btn-radius, 4px);
+  --sht-pop: var(--dex-role-pop, #1a2030);
+  --sht-pop-ink: var(--dex-role-pop-ink, #e4e8f0);
+  --sht-pop-edge: var(--dex-role-pop-edge, rgba(120, 140, 200, 0.35));
+  --sht-pop-shadow: var(--dex-role-pop-shadow, 0 10px 30px rgba(0, 0, 0, 0.45));
+  --sht-scrim: var(--dex-role-scrim, rgba(0, 0, 0, 0.55));
+  --sht-bad: var(--dex-bad, #e07a7a);
+  --sht-font: var(--dex-role-font-body, var(--dex-font, "Segoe UI", system-ui, sans-serif));
+  --sht-font-mono: var(--dex-role-font-mono, var(--dex-font-mono, ui-monospace, Consolas, monospace));
+  --sht-page: var(--dex-role-page, #f4efe4);
+  --sht-page-ink: var(--dex-role-page-ink, #1c160f);
+  --sht-page-mute: var(--dex-role-page-mute, #8a7b68);
+  --sht-page-rule: var(--dex-role-page-rule, #e0d3c0);
+  --sht-page-code: var(--dex-role-page-code, #ebe3d4);
+  --sht-page-link: var(--dex-role-page-link, #1a3f8a);
+  --sht-cap-bg: var(--dex-cap-bg, #0a0c12);
+  --sht-cap-ink: var(--dex-cap-ink, #d8dee8);
+  --sht-cap-rule: var(--dex-cap-rule, rgba(120, 140, 200, 0.35));
+  --sht-chip: var(--dex-role-chip, #6a8cff);
+  --sht-chip-ink: var(--dex-role-chip-ink, #0a0c12);
+  --sht-cap-h: var(--dex-cap-h, 36px);
+  --sht-row-h: 26px;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--sht-app); color: var(--sht-ink); font: 13px/1.4 var(--sht-font);
+}
+button, select, input, textarea { font: inherit; }
+button {
+  background: var(--sht-btn); color: var(--sht-btn-ink); border: 1px solid var(--sht-btn-edge);
+  border-radius: var(--sht-btn-radius); padding: 3px 8px; cursor: pointer;
+}
+button:hover { background: var(--sht-btn-hover); }
+button[aria-pressed="true"] { border-color: var(--sht-select-mark); }
+select, input[type="text"], input[type="search"], textarea {
+  background: var(--sht-field); color: var(--sht-field-ink); border: 1px solid var(--sht-field-edge);
+  border-radius: var(--sht-btn-radius); padding: 3px 6px;
+}
+
+/* title bar (Deck Host chrome; dex-shell paints it when a skin is on) */
+.dex-shell {
+  flex: 0 0 var(--sht-cap-h); display: flex; align-items: center; gap: 8px; padding: 0 8px;
+  background: var(--sht-cap-bg); color: var(--sht-cap-ink); border-bottom: 1px solid var(--sht-cap-rule);
+}
+.dex-shell .chip {
+  font: 700 12px var(--sht-font-mono); background: var(--sht-chip); color: var(--sht-chip-ink);
+  padding: 2px 6px; border-radius: 3px; cursor: pointer;
+}
+.dex-shell .title { font-weight: 600; letter-spacing: 0.04em; white-space: nowrap; flex: 0 0 auto; }
+/* polish dec16: these sit on the title bar, so they use the title bar's ink (was --sht-mute, ~2:1 on WWW's blue) */
+.dex-shell .title small { font-weight: 400; font-size: 12px; color: var(--sht-cap-ink); opacity: 0.85; letter-spacing: 0; }
+.sheet-name { color: var(--sht-cap-ink); opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.spacer { flex: 1; }
+
+.stage { flex: 1; display: flex; min-height: 0; }
+.shelf {
+  flex: 0 0 220px; display: flex; flex-direction: column; gap: 8px; padding: 10px;
+  background: var(--sht-panel); color: var(--sht-panel-ink); border-right: 1px solid var(--sht-edge-soft); overflow: auto;
+}
+.shelf.is-closed { display: none; }
+.conn-label { display: flex; flex-direction: column; gap: 4px; color: var(--sht-mute); font-size: 12px; }
+.folder-bar { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sht-mute); min-width: 0; }
+.folder-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shelf-list { display: flex; flex-direction: column; gap: 2px; }
+.shelf-list button {
+  text-align: left; background: transparent; border: 1px solid transparent; padding: 4px 6px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.shelf-list button:hover { background: var(--sht-hover); }
+.shelf-list button.is-open { border-color: var(--sht-select-mark); }
+.shelf-list .k { color: var(--sht-mute); font-size: 12px; margin-right: 6px; }
+
+.work { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.bar {
+  display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 6px 8px;
+  background: var(--sht-panel); border-bottom: 1px solid var(--sht-edge-soft);
+}
+.bar .grp { display: inline-flex; gap: 4px; align-items: center; }
+.bar button { white-space: nowrap; }
+.type-label { display: inline-flex; gap: 4px; align-items: center; color: var(--sht-mute); }
+#filter { width: 130px; }
+.fx { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-bottom: 1px solid var(--sht-edge-soft); background: var(--sht-panel); }
+.fx-ref { min-width: 44px; font: 12px var(--sht-font-mono); color: var(--sht-mute); }
+.fx input { flex: 1; font-family: var(--sht-font-mono); }
+
+/* notes pane: rendered markdown, written in place (ROSEDOC MED's renderer) */
+.notes {
+  flex: 0 0 auto; max-height: 34%; overflow: auto; padding: 10px 18px;
+  background: var(--sht-page); color: var(--sht-page-ink); border-bottom: 1px solid var(--sht-edge);
+}
+.notes[hidden] { display: none; }
+.flow { outline: none; font: 14px/1.5 Georgia, "Palatino Linotype", Palatino, serif; min-height: 1.5em; }
+.flow h1, .flow h2, .flow h3 { margin: 0.4em 0 0.3em; line-height: 1.25; }
+.flow h1 { font-size: 1.3rem; }
+.flow h2 { font-size: 1.15rem; }
+.flow h3 { font-size: 1.05rem; }
+.flow p { margin: 0 0 0.5rem; }
+.flow p.is-blank:only-child::before { content: "Write about this sheet\2026"; color: var(--sht-page-mute); }
+.flow blockquote { margin: 0 0 0.5rem; padding-left: 0.8em; border-left: 3px solid var(--sht-page-rule); color: var(--sht-page-mute); }
+.flow ul, .flow ol { margin: 0 0 0.5rem; padding-left: 1.3rem; }
+.flow pre { background: var(--sht-page-code); padding: 6px 8px; font: 12px/1.4 var(--sht-font-mono); white-space: pre-wrap; }
+.flow code { background: var(--sht-page-code); font-family: var(--sht-font-mono); padding: 0 3px; }
+.flow a { color: var(--sht-page-link); }
+.flow hr { border: 0; border-top: 1px solid var(--sht-page-rule); }
+
+/* the grid: header row and row numbers stay put */
+.grid-wrap { flex: 1; overflow: auto; position: relative; outline: none; background: var(--sht-card); scroll-padding: 50px 0 0 44px; }
+.grid { border-collapse: separate; border-spacing: 0; table-layout: fixed; color: var(--sht-card-ink); }
+.grid th, .grid td {
+  height: var(--sht-row-h); padding: 0 6px; border-right: 1px solid var(--sht-edge-soft); border-bottom: 1px solid var(--sht-edge-soft);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative;
+}
+.grid thead th { position: sticky; z-index: 2; background: var(--sht-head); color: var(--sht-card-ink); font-weight: 600; text-align: left; }
+.grid thead tr.letters th { top: 0; height: 22px; font: 12px var(--sht-font-mono); color: var(--sht-card-ink); text-align: center; font-weight: 400; }
+.grid thead tr.names th { top: 22px; border-bottom: 1px solid var(--sht-edge); }
+.grid .gut {
+  position: sticky; left: 0; z-index: 1; width: 44px; min-width: 44px; text-align: right;
+  background: var(--sht-head); color: var(--sht-card-ink); font: 12px var(--sht-font-mono); cursor: default;
+}
+.grid thead .gut { z-index: 3; }
+.grid td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.grid td.err { color: var(--sht-bad); }
+.grid td.ghost { opacity: 0.6; }
+.grid .sel { background: var(--sht-select); }
+.grid .cur { box-shadow: inset 0 0 0 2px var(--sht-select-mark); }
+.grid th.col-on { color: var(--sht-ink); }
+.grid td.editing, .grid th.editing { padding: 0; overflow: visible; }
+.grid td.editing input, .grid th.editing input {
+  width: 100%; height: 100%; border: 0; border-radius: 0; outline: 2px solid var(--sht-select-mark);
+  background: var(--sht-field); color: var(--sht-field-ink); font-family: var(--sht-font-mono); padding: 0 5px;
+}
+.col-grip { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; z-index: 4; }
+.col-grip:hover, .col-grip.is-drag { background: var(--sht-select-mark); opacity: 0.5; }
+.has-note::after {
+  content: ""; position: absolute; top: 3px; right: 4px; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--sht-select-mark);
+}
+.note-btn {
+  position: absolute; left: 3px; top: 2px; padding: 0 3px; font-size: 12px; line-height: 16px;
+  border: 0; background: transparent; color: var(--sht-mute); opacity: 0; cursor: pointer;
+}
+.grid thead tr.letters th:hover .note-btn, .note-btn:focus { opacity: 1; }
+.col-tip {
+  position: fixed; z-index: 20; max-width: 300px; padding: 6px 9px; white-space: pre-wrap;
+  background: var(--sht-pop); color: var(--sht-pop-ink); border: 1px solid var(--sht-pop-edge);
+  border-radius: 6px; box-shadow: var(--sht-pop-shadow); font-size: 12px; pointer-events: none;
+}
+.col-tip[hidden] { display: none; }
+.empty { padding: 24px; color: var(--sht-mute); }
+
+.sht-modal {
+  border: 1px solid var(--sht-pop-edge); border-radius: 8px; padding: 14px 16px; min-width: 340px;
+  background: var(--sht-pop); color: var(--sht-pop-ink); box-shadow: var(--sht-pop-shadow);
+}
+.sht-modal::backdrop { background: var(--sht-scrim); }
+.sht-modal h2 { margin: 0 0 10px; font-size: 14px; }
+.sht-modal input, .sht-modal textarea { width: 100%; }
+.sht-modal textarea { resize: vertical; }
+.sht-modal-err { color: var(--sht-bad); min-height: 1em; margin: 6px 0; font-size: 12px; }
+.sht-modal-actions { display: flex; justify-content: flex-end; gap: 6px; }
+
+.status {
+  flex: 0 0 auto; margin: 0; display: flex; justify-content: space-between; gap: 12px; padding: 3px 10px;
+  background: var(--sht-panel); color: var(--sht-mute); border-top: 1px solid var(--sht-edge-soft); font-size: 12px;
+}
+.status .is-bad { color: var(--sht-bad); }
+
+::-webkit-scrollbar { width: var(--dex-scroll-size, 8px); height: var(--dex-scroll-size, 8px); }
+::-webkit-scrollbar-track { background: var(--dex-scroll-track, #0a0c12); }
+::-webkit-scrollbar-thumb { background: var(--dex-scroll-thumb, #4a5a88); border-radius: 4px; }
+
+/* polish dec16: right-click / long-press app menu (same shape as ROM CAT's rc-ctx) */
+.grid, .shelf-list { -webkit-touch-callout: none; }
+.sht-ctx {
+  position: fixed; z-index: 1000; min-width: 12rem; max-width: min(20rem, calc(100vw - 12px));
+  max-height: calc(100vh - 12px); overflow-y: auto; padding: 4px;
+  background: var(--sht-pop); color: var(--sht-pop-ink); border: 1px solid var(--sht-pop-edge);
+  border-radius: 6px; box-shadow: var(--sht-pop-shadow); font-size: 12.5px;
+}
+.sht-ctx-item {
+  display: flex; justify-content: space-between; gap: 18px; width: 100%; margin: 0; padding: 6px 10px;
+  text-align: left; font: inherit; color: inherit; background: transparent; border: 1px solid transparent; border-radius: 4px;
+}
+.sht-ctx-item:hover, .sht-ctx-item:focus-visible { background: var(--sht-btn-hover); border-color: var(--sht-select-mark); outline: none; }
+.sht-ctx-item:disabled { opacity: 0.45; cursor: default; background: transparent; border-color: transparent; }
+.sht-ctx-item .kbd { color: var(--sht-mute); }
+.sht-ctx-sep { height: 1px; margin: 4px 2px; background: var(--sht-edge); }
+
+/* polish dec16: phone (390 wide). Files is a drawer over the sheet, the toolbar is one row that scrolls
+   sideways, and the grid scrolls sideways so every column is reachable. */
+@media (max-width: 640px) {
+  .dex-shell { gap: 6px; padding: 0 6px; }
+  .stage { position: relative; }
+  .shelf {
+    position: absolute; z-index: 15; top: 0; bottom: 0; left: 0; width: min(85vw, 300px);
+    box-shadow: var(--sht-pop-shadow);
+  }
+  .bar { flex-wrap: nowrap; overflow-x: auto; gap: 6px 10px; scrollbar-width: thin; }
+  .bar .grp { flex: 0 0 auto; }
+  .notes { max-height: 30%; padding: 8px 12px; }
+  .grid-wrap { -webkit-overflow-scrolling: touch; }
+  .sht-modal { min-width: 0; width: calc(100vw - 24px); }
+}
+
+/* polish dec16: the SHT chip at 12px even when a skin's dex-shell sets the chip to 11px */
+:root .dex-shell .chip.dex-shell-chip { font-size: 12px; }
+/* polish dec16: column notes / column types greyed out when this sheet's .md is not SHEET's own */
+button:disabled, select:disabled { opacity: 0.45; cursor: default; }
+
+/* batch dec16: no sheet open: the toolbar and formula bar rest greyed; the hint sits in the grid */
+.bar :disabled, .fx input:disabled { opacity: 0.45; cursor: default; }
+.bar button:disabled:hover { background: var(--sht-btn); }
+/* columns past the edge: blank until you type in one */
+.grid thead tr.letters th.ghost-col { color: var(--sht-mute); font-weight: 400; text-align: center; font: 12px var(--sht-font-mono); }
+/* Files: drag a sheet onto a folder */
+.shelf-list button.is-drop { border-color: var(--sht-select-mark); background: var(--sht-select); }
+.sht-ctx-item.is-danger, .sht-modal button.is-danger { color: var(--sht-bad); }
+/* the name popover (New sheet, Rename, New folder, Move to): small, under what opened it */
+.sht-modal.is-pop { position: fixed; margin: 0; min-width: 260px; max-width: min(340px, calc(100vw - 16px)); padding: 10px 12px; }
+.sht-modal.is-pop::backdrop { background: transparent; }
+.sht-modal.is-pop h2 { font-size: 13px; margin-bottom: 8px; }
+.sht-modal-msg { margin: 0 0 4px; font-size: 13px; line-height: 1.45; max-width: 420px; }
+.sht-modal select { width: 100%; }
+/* fixes dec16: notice when the sheet changed elsewhere */
+.sht-stale { display: flex; align-items: center; gap: 10px; padding: 6px 10px; font-size: 13px; color: var(--sht-ink, inherit); background: var(--sht-panel, transparent); border-bottom: 1px solid var(--sht-bad, currentColor); }
+.sht-stale[hidden] { display: none; }
+.sht-stale button { font: inherit; font-size: 12px; }
