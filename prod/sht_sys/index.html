@@ -1,98 +1,284 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="DEX_DARK">
+<html lang="en" data-theme="voss">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>SHEET (working name)</title>
+  <title>SHEET · bb.sht</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="app.css?v=4" />
-  <script src="/skins/dsc-load.js?v=5" data-rom="cc.sht" data-pick></script>
+  <link rel="stylesheet" href="app.css?v=11" />
+  <script src="/skins/dsc-load.js?v=5" data-rom="cc.sht" data-pick data-default="native"></script>
 </head>
 <body>
-  <header class="dex-shell" data-deck-chrome data-deck-drag data-deck-drag-root data-deck-controls="min,max,close">
-    <span class="dex-shell-spine" aria-hidden="true"></span>
-    <span class="chip dex-shell-chip" data-deck-menu title="cc.sht · Menu">SHT</span>
-    <button type="button" id="shelfToggle" class="shelf-toggle" aria-controls="shelf" aria-expanded="true" title="Files">Files</button>
-    <span class="title dex-shell-mark">SHEET <small>(working name)</small></span>
-    <span class="sheet-name" id="sheetName"></span>
-    <span class="spacer"></span>
-    <span class="dex-shell-tape" aria-hidden="true"></span>
-    <div data-deck-window-controls></div>
-  </header>
-  <div class="stage">
-    <aside class="shelf" id="shelf">
-      <label class="conn-label">Connection
-        <select id="connection" title="File Cabinet connection"></select>
-      </label>
-      <div class="folder-bar"><button type="button" id="folderUp" title="Up one folder">Up</button><span id="folderPath"></span></div>
-      <button type="button" id="newSheet">New sheet</button>
-      <div class="shelf-list" id="list"></div>
-    </aside>
-    <main class="work">
-      <div class="bar" role="toolbar" aria-label="Sheet">
-        <span class="grp">
-          <button type="button" data-act="row-add" title="Add a row below">+ Row</button>
-          <button type="button" data-act="row-del" title="Delete this row">&minus; Row</button>
-          <button type="button" data-act="row-up" title="Move row up">Row &uarr;</button>
-          <button type="button" data-act="row-down" title="Move row down">Row &darr;</button>
-        </span>
-        <span class="grp">
-          <button type="button" data-act="col-add" title="Add a column to the right">+ Col</button>
-          <button type="button" data-act="col-del" title="Delete this column">&minus; Col</button>
-          <button type="button" data-act="col-left" title="Move column left">Col &larr;</button>
-          <button type="button" data-act="col-right" title="Move column right">Col &rarr;</button>
-        </span>
-        <span class="grp">
-          <label class="type-label">Type
-            <select id="colType" title="Cell type for this column">
-              <option value="text">Text</option>
-              <option value="number">Number</option>
-              <option value="percent">Percent</option>
-              <option value="currency">Currency</option>
-            </select>
-          </label>
-          <button type="button" data-act="col-note" title="Column note">Note</button>
-        </span>
-        <span class="grp">
-          <button type="button" data-act="sort-asc" title="Sort rows by this column, A to Z / low to high">Sort &uarr;</button>
-          <button type="button" data-act="sort-desc" title="Sort rows by this column, Z to A / high to low">Sort &darr;</button>
-          <input type="search" id="filter" placeholder="Filter rows" spellcheck="false" autocomplete="off" title="Show only rows with this text" />
-        </span>
-        <span class="grp">
-          <button type="button" id="notesToggle" aria-pressed="false" aria-controls="notes" title="Notes about this sheet">Notes</button>
-          <button type="button" data-act="export" title="Write the values (formulas worked out) to a CSV beside this sheet">Export CSV</button>
-          <button type="button" data-act="undo" title="Undo (Ctrl+Z)">Undo</button>
-          <button type="button" data-act="redo" title="Redo (Ctrl+Y)">Redo</button>
-        </span>
+  <div class="app-shell" id="appShell">
+    <!-- Window Title Bar (38px) -->
+    <header class="win-titlebar" data-deck-chrome data-deck-drag data-deck-drag-root data-deck-controls="min,max,close">
+      <div class="win-brand">
+        <button type="button" class="drawer-toggle" id="drawerToggle" title="Folders & Sheets" aria-label="Toggle sidebar" aria-expanded="false">
+          <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
+            <rect x="1.5" y="2" width="11" height="10" rx="2" stroke="#2A241E" stroke-width="1.3"/>
+            <path d="M5.2 2V12" stroke="#2A241E" stroke-width="1.3"/>
+          </svg>
+        </button>
+        <div class="app-icon" data-deck-menu title="bb.sht · Menu">
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+            <rect x="2" y="2.5" width="18" height="17" rx="4" fill="#FDFBF5" stroke="#2A241E" stroke-width="1.5"/>
+            <path d="M2.5 7.5H19.5" stroke="#2A241E" stroke-width="1.25"/>
+            <rect x="2.75" y="3.25" width="16.5" height="3.75" rx="2.5" fill="#E4683F"/>
+            <path d="M8 7.5V19" stroke="#D5CBB7" stroke-width="1.2"/>
+            <path d="M14 7.5V19" stroke="#D5CBB7" stroke-width="1.2"/>
+            <path d="M2.5 11.5H19.5" stroke="#D5CBB7" stroke-width="1.2"/>
+            <path d="M2.5 15.5H19.5" stroke="#D5CBB7" stroke-width="1.2"/>
+            <rect x="8.6" y="12.1" width="4.8" height="2.8" rx="0.8" fill="#3B6EC4"/>
+          </svg>
+        </div>
+        <span class="win-app-name">SHEET</span>
+        <span class="win-rom-id">bb.sht</span>
       </div>
-      <div class="fx"><span class="fx-ref" id="fxRef">A2</span><input id="fx" type="text" spellcheck="false" autocomplete="off" title="Cell contents. Start with = for a formula." /></div>
-      <section class="notes" id="notes" hidden aria-label="Sheet notes">
-        <div class="flow" id="notesFlow" contenteditable="true" spellcheck="true"></div>
-      </section>
-      <div class="grid-wrap" id="gridWrap" tabindex="0">
-        <table class="grid" id="grid"></table>
-        <p class="empty" id="empty" hidden>Open or create a sheet to begin</p>
+
+      <div class="win-breadcrumb" id="breadcrumb">
+        <button type="button" class="bc-folder" id="bcFolder" hidden></button>
+        <span class="bc-slash" id="bcSlash" hidden>/</span>
+        <button type="button" class="bc-sheet" id="bcSheet" title="Click to rename sheet">No sheet</button>
+        <input type="text" class="bc-rename-input" id="bcRenameInput" maxlength="60" hidden />
       </div>
-    </main>
+
+      <div class="win-right">
+        <span class="saved-badge is-saved" id="savedBadge" title="All changes saved">
+          <span class="saved-dot"></span>
+          <span class="saved-text" id="savedText">saved</span>
+        </span>
+        <div data-deck-window-controls></div>
+      </div>
+    </header>
+
+    <!-- App Body -->
+    <div class="app-body">
+      <div class="drawer-scrim" id="drawerScrim" hidden></div>
+
+      <!-- Left Sidebar (218px, manila) -->
+      <aside class="sidebar" id="sidebar" aria-label="Folders and sheets">
+        <div class="sidebar-head">
+          <span class="sidebar-label">Folders &amp; Sheets</span>
+          <span class="sidebar-count" id="sidebarCount">0</span>
+        </div>
+
+        <div class="sidebar-tree" id="sidebarTree" tabindex="0"></div>
+
+        <div class="sidebar-footer">
+          <button type="button" class="side-btn" id="btnNewSheet"><span class="plus">+</span> Sheet</button>
+          <button type="button" class="side-btn" id="btnNewFolder"><span class="plus">+</span> Folder</button>
+        </div>
+      </aside>
+
+      <!-- Main Workspace -->
+      <main class="main-pane">
+        <!-- Compact Toolbar (44px) -->
+        <div class="toolbar" role="toolbar" aria-label="Sheet tools">
+          <div class="tb-group">
+            <button type="button" class="tb-key icon-only" id="btnUndo" title="Undo (Ctrl+Z)" disabled>
+              <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
+                <path d="M5 4L2 7L5 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M2.5 7H9C10.9 7 12 8.1 12 9.8C12 10.8 11.4 11.5 10.5 11.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </button>
+            <button type="button" class="tb-key icon-only" id="btnRedo" title="Redo (Ctrl+Y)" disabled>
+              <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
+                <path d="M9 4L12 7L9 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M11.5 7H5C3.1 7 2 8.1 2 9.8C2 10.8 2.6 11.5 3.5 11.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </button>
+
+            <div class="tb-div"></div>
+
+            <!-- Type Pill Dropdown (Decimals tucked inside!) -->
+            <button type="button" class="tb-key type-btn" id="btnType" aria-haspopup="true" aria-expanded="false" title="Column type &amp; decimals">
+              <span class="type-chip-mini tp-text" id="typeBtnChip">Aa</span>
+              <span id="typeBtnLabel">Text</span>
+              <span class="tb-chev">▾</span>
+            </button>
+
+            <!-- Tint Dot -->
+            <button type="button" class="tb-key tb-secondary" id="btnTint" aria-haspopup="true" aria-expanded="false" title="Cell / Tag Tint">
+              <span class="tint-dot"></span>
+              <span class="tb-chev">▾</span>
+            </button>
+
+            <!-- Align micro-toggle -->
+            <button type="button" class="tb-key icon-only tb-secondary" id="btnAlign" title="Align (Auto)">
+              <svg width="13" height="13" viewBox="0 0 14 14" fill="none" id="alignIcon">
+                <path d="M2 3.5H12M2 7H9M2 10.5H10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </button>
+
+            <!-- Sort micro-button -->
+            <button type="button" class="tb-key tb-secondary" id="btnSort" aria-haspopup="true" aria-expanded="false" title="Sort column">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                <path d="M3.5 2V10M3.5 2L1.8 3.8M3.5 2L5.2 3.8M8.5 10V2M8.5 10L6.8 8.2M8.5 10L10.2 8.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Sort</span>
+            </button>
+
+            <!-- Overflow button (< 760px) -->
+            <button type="button" class="tb-key tb-overflow-btn" id="btnOverflow" aria-haspopup="true" aria-expanded="false" title="More tools">···</button>
+          </div>
+
+          <div class="tb-group">
+            <div class="stat-chip" id="statChip" hidden></div>
+            <button type="button" class="tb-key export-btn" id="btnExport" title="Export active sheet as CSV">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                <path d="M6 2V8M6 8L3.7 5.8M6 8L8.3 5.8M2 10H10" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Export .csv</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tactile fx Formula Bar (38px) -->
+        <div class="formula-bar" id="formulaBar">
+          <input type="text" class="cell-addr" id="cellAddr" value="A1" spellcheck="false" autocomplete="off" title="Active cell address (type to jump)" />
+          <div class="fx-well" id="fxWell">
+            <span class="fx-badge">fx</span>
+            <div class="fx-input-stack">
+              <div class="fx-highlight" id="fxHighlight" aria-hidden="true"></div>
+              <input type="text" class="fx-input" id="fxInput" spellcheck="false" autocomplete="off" placeholder="" title="Cell contents. Start with = for a formula." />
+            </div>
+            <span class="fx-preview" id="fxPreview" hidden></span>
+          </div>
+        </div>
+
+        <!-- Ledger Grid Wrap -->
+        <div class="grid-wrap" id="gridWrap" tabindex="0">
+          <table class="ledger" id="ledgerTable"></table>
+          <div class="ledger-tail" id="ledgerTail">Click any ghost cell to grow the ledger · Tab moves right · Enter moves down</div>
+
+          <!-- No sheets empty state -->
+          <div class="no-sheets-empty" id="noSheetsEmpty" hidden>
+            <div class="empty-card">
+              <div class="empty-card-title">No sheet open</div>
+              <div class="empty-card-sub">Create a pocket ledger sheet to start tuning numbers, tags, and formulas.</div>
+              <button type="button" class="side-btn empty-new-btn" id="btnEmptyNewSheet"><span class="plus">+</span> Sheet</button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- Status Bar (28px) -->
+    <footer class="status-bar" id="statusBar">
+      <div class="status-left" id="statusLeft"><strong>0 rows × 0 cols</strong></div>
+      <div class="status-center">bb.sht · Pocket Ledger</div>
+      <div class="status-right">
+        <span id="statusSel"></span>
+        <span class="status-sep">·</span>
+        <button type="button" class="zoom-btn" id="btnZoom" title="Click to reset zoom to 100%">100%</button>
+      </div>
+    </footer>
   </div>
-  <div class="col-tip" id="colTip" role="tooltip" hidden></div>
-  <dialog class="sht-modal" id="modal" aria-labelledby="modalTitle">
-    <form method="dialog" id="modalForm">
-      <h2 id="modalTitle"></h2>
-      <input id="modalInput" type="text" spellcheck="true" autocomplete="off" />
-      <textarea id="modalText" rows="4" spellcheck="true"></textarea>
-      <p class="sht-modal-msg" id="modalMsg" hidden></p>
-      <select id="modalPick" hidden></select>
-      <p class="sht-modal-err" id="modalErr" role="alert"></p>
-      <div class="sht-modal-actions">
-        <button type="button" id="modalCancel">Cancel</button>
-        <button type="submit" id="modalOk">OK</button>
+
+  <!-- Type Popover (300px, Decimals + Unit inside) -->
+  <div class="voss-popover type-popover" id="typePopover" role="dialog" aria-label="Column type" hidden>
+    <div class="pop-sec-label">Column Type</div>
+    <div class="type-grid" id="typeGrid">
+      <button type="button" class="type-opt" data-type="text"><span class="type-opt-l"><span class="type-ico tp-text">Aa</span><span>Text</span></span><span class="type-check"></span></button>
+      <button type="button" class="type-opt" data-type="number"><span class="type-opt-l"><span class="type-ico tp-num">1.2</span><span>Number</span></span><span class="type-check"></span></button>
+      <button type="button" class="type-opt" data-type="percent"><span class="type-opt-l"><span class="type-ico tp-sec">%</span><span>Percent</span></span><span class="type-check"></span></button>
+      <button type="button" class="type-opt" data-type="tag"><span class="type-opt-l"><span class="type-ico tp-tag">●</span><span>Tag</span></span><span class="type-check"></span></button>
+      <button type="button" class="type-opt" data-type="check"><span class="type-opt-l"><span class="type-ico tp-dec">☑</span><span>Check</span></span><span class="type-check"></span></button>
+      <button type="button" class="type-opt" data-type="formula"><span class="type-opt-l"><span class="type-ico tp-calc">fx</span><span>Formula</span></span><span class="type-check"></span></button>
+    </div>
+    <div class="pop-div"></div>
+    <div class="dec-row" id="decRow">
+      <span class="dec-label">Decimals</span>
+      <div class="dec-controls">
+        <div class="stepper">
+          <button type="button" class="step-btn" id="decMinus" aria-label="Decrease decimals">−</button>
+          <span class="step-val" id="decVal">2</span>
+          <button type="button" class="step-btn" id="decPlus" aria-label="Increase decimals">+</button>
+        </div>
+        <span class="dec-preview" id="decPreview">1.38</span>
       </div>
-    </form>
-  </dialog>
-  <p class="status"><span id="where"></span><span id="state"></span></p>
-  <script src="grid.js?v=3"></script>
-  <script src="page.js?v=4"></script>
-  <script src="app.js?v=3"></script>
+    </div>
+    <div class="unit-row" id="unitRow">
+      <span class="dec-label">Unit</span>
+      <div class="unit-controls">
+        <input type="text" class="unit-input" id="unitInput" maxlength="4" placeholder="none" spellcheck="false" autocomplete="off" />
+        <div class="unit-chips" id="unitChips">
+          <button type="button" class="unit-chip" data-unit="s">s</button>
+          <button type="button" class="unit-chip" data-unit="ms">ms</button>
+          <button type="button" class="unit-chip" data-unit="/m">/m</button>
+          <button type="button" class="unit-chip" data-unit="hp">hp</button>
+          <button type="button" class="unit-chip" data-unit="×">×</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tint Popover -->
+  <div class="voss-popover tint-popover" id="tintPopover" role="dialog" aria-label="Cell or tag tint" hidden>
+    <div class="pop-sec-label">Pigment Tint</div>
+    <div class="tint-swatches" id="tintSwatches">
+      <button type="button" class="tint-swatch-btn" data-tint="" title="None"><span class="swatch-dot swatch-none"></span><span>None</span></button>
+      <button type="button" class="tint-swatch-btn" data-tint="coral" title="Coral"><span class="swatch-dot swatch-coral"></span></button>
+      <button type="button" class="tint-swatch-btn" data-tint="cobalt" title="Cobalt"><span class="swatch-dot swatch-cobalt"></span></button>
+      <button type="button" class="tint-swatch-btn" data-tint="sage" title="Sage"><span class="swatch-dot swatch-sage"></span></button>
+      <button type="button" class="tint-swatch-btn" data-tint="plum" title="Plum"><span class="swatch-dot swatch-plum"></span></button>
+      <button type="button" class="tint-swatch-btn" data-tint="marigold" title="Marigold"><span class="swatch-dot swatch-marigold"></span></button>
+      <button type="button" class="tint-swatch-btn" data-tint="slate" title="Slate"><span class="swatch-dot swatch-slate"></span></button>
+    </div>
+  </div>
+
+  <!-- Sort Popover -->
+  <div class="voss-popover sort-popover" id="sortPopover" role="menu" aria-label="Sort column" hidden>
+    <button type="button" class="ctx-row" data-sort="asc"><span class="ctx-l">Sort A → Z</span><span class="ctx-kbd">low–hi</span></button>
+    <button type="button" class="ctx-row" data-sort="desc"><span class="ctx-l">Sort Z → A</span><span class="ctx-kbd">hi–low</span></button>
+    <div class="ctx-div"></div>
+    <button type="button" class="ctx-row" data-sort="clear"><span class="ctx-l">Clear sort</span></button>
+  </div>
+
+  <!-- Tag Quick Picker Popover -->
+  <div class="voss-popover tag-popover" id="tagPopover" role="dialog" aria-label="Tag picker" hidden>
+    <input type="text" class="tag-filter-input" id="tagFilterInput" placeholder="Filter or create tag…" spellcheck="false" autocomplete="off" />
+    <div class="tag-list" id="tagList"></div>
+    <div class="pop-div"></div>
+    <div class="tag-glyph-row" id="tagGlyphRow">
+      <span class="pop-sec-label" style="margin:0">Glyph</span>
+      <div class="glyph-picks">
+        <button type="button" class="glyph-btn active" data-glyph="">none</button>
+        <button type="button" class="glyph-btn" data-glyph="✦">✦</button>
+        <button type="button" class="glyph-btn" data-glyph="♥">♥</button>
+        <button type="button" class="glyph-btn" data-glyph="▲">▲</button>
+        <button type="button" class="glyph-btn" data-glyph="◆">◆</button>
+        <button type="button" class="glyph-btn" data-glyph="●">●</button>
+        <button type="button" class="glyph-btn" data-glyph="✿">✿</button>
+      </div>
+    </div>
+    <div class="pop-div"></div>
+    <button type="button" class="ctx-row" id="tagClearBtn"><span class="ctx-l">Clear tag</span></button>
+  </div>
+
+  <!-- Stationery Right-Click Context Menu & Submenu -->
+  <div class="ctx-menu" id="ctxMenu" role="menu" hidden></div>
+  <div class="ctx-menu ctx-submenu" id="ctxSubmenu" role="menu" hidden></div>
+
+  <!-- In-ROM Stationery Modal (for non-empty folder delete) -->
+  <div class="voss-modal-backdrop" id="vossModalBackdrop" hidden>
+    <div class="voss-modal" role="dialog" aria-modal="true" aria-labelledby="vossModalTitle">
+      <h2 class="voss-modal-title" id="vossModalTitle"></h2>
+      <p class="voss-modal-body" id="vossModalBody"></p>
+      <div class="voss-modal-actions" id="vossModalActions"></div>
+    </div>
+  </div>
+
+  <!-- Floating Validation Tooltip -->
+  <div class="cell-tooltip" id="cellTooltip" role="tooltip" hidden></div>
+
+  <!-- Warm Ink Toast -->
+  <div class="voss-toast" id="vossToast" role="status" aria-live="polite" hidden>
+    <span id="vossToastMsg"></span>
+    <button type="button" class="toast-undo-btn" id="vossToastUndo" hidden>Undo</button>
+  </div>
+
+  <script src="grid.js?v=11"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>

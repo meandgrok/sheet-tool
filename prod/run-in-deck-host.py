@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SHEET (working name) → The Deck Host. Loopback only."""
+"""roseCELL → The Deck Host. Loopback only."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def main() -> int:
         return 1
     cmd = [
         sys.executable, str(DECK),
-        "--title", "SHEET (working name)",
+        "--title", "roseCELL",
         "--profile", "desk",
         "--width", os.environ.get("SHT_WIDTH", "1180"),
         "--height", os.environ.get("SHT_HEIGHT", "780"),
@@ -44,7 +44,7 @@ def main() -> int:
         "--spawn", f"{sys.executable} server.py",
         "--spawn-cwd", str(SYS),
     ]
-    print("SHEET (working name) · cc.sht · Deck Host")
+    print("roseCELL · cc.sht · Deck Host")
     return subprocess.call(cmd)
 
 

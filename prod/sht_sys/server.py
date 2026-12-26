@@ -16,6 +16,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import sys
 import threading
 import time
@@ -715,6 +716,317 @@ def all_folders(cid: str) -> dict[str, Any]:
     return {"ok": True, "folders": out}
 
 
+
+
+# ---------- Voss Pocket Ledger: folder tree, folder rename/delete/meta, duplicate, restore ----------
+TAB_COLORS = ("marigold", "sage", "periwinkle")
+
+
+def _folder_meta_path() -> Path:
+    return STORE / "voss_folders.json"
+
+
+def _load_folder_meta() -> dict[str, Any]:
+    path = _folder_meta_path()
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _save_folder_meta(data: dict[str, Any]) -> None:
+    path = _folder_meta_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _atomic_write(path, json.dumps(data, indent=2, ensure_ascii=False) + chr(10))
+
+
+def _conn_meta(meta: dict[str, Any], cid: str) -> dict[str, Any]:
+    cm = meta.setdefault(cid, {})
+    if not isinstance(cm.get("tabs"), dict):
+        cm["tabs"] = {}
+    if not isinstance(cm.get("collapsed"), dict):
+        cm["collapsed"] = {}
+    if not isinstance(cm.get("order"), list):
+        cm["order"] = []
+    return cm
+
+
+def tree_view(cid: str | None) -> dict[str, Any]:
+    """One-level folder tree + unfiled sheets for the Voss Pocket Ledger sidebar."""
+    rows = connections()
+    place = load_place()
+    want = cid or place.get("connection") or OWN_CONN_ID
+    row = next((r for r in rows if r["id"] == want), None) or rows[0]
+    cid_eff = row["id"]
+    root = Path(row["path"]).resolve()
+    if not root.is_dir():
+        return {"ok": False, "error": "connection folder not found"}
+    meta = _load_folder_meta()
+    cm = _conn_meta(meta, cid_eff)
+    dirty = False
+
+    folder_map: dict[str, dict[str, Any]] = {}
+    unfiled: list[dict[str, Any]] = []
+    try:
+        children = sorted(root.iterdir(), key=lambda p: p.name.lower())
+    except OSError:
+        children = []
+
+    for child in children:
+        if child.name.startswith("."):
+            continue
+        try:
+            if child.is_dir():
+                frel = child.name
+                sheets_in: list[dict[str, Any]] = []
+                try:
+                    for sub in sorted(child.iterdir(), key=lambda p: p.name.lower()):
+                        if sub.name.startswith("."):
+                            continue
+                        if SheetSource.is_sheet(sub):
+                            sheets_in.append({
+                                "rel": f"{frel}/{sub.name}",
+                                "name": SheetSource(sub).title(),
+                                "file": sub.name,
+                            })
+                except OSError:
+                    pass
+                if frel not in cm["tabs"]:
+                    used = len(cm["tabs"])
+                    cm["tabs"][frel] = TAB_COLORS[used % len(TAB_COLORS)]
+                    dirty = True
+                folder_map[frel] = {
+                    "rel": frel,
+                    "name": child.name,
+                    "tab": cm["tabs"][frel],
+                    "collapsed": bool(cm["collapsed"].get(frel, False)),
+                    "sheets": sheets_in,
+                }
+            elif SheetSource.is_sheet(child):
+                unfiled.append({
+                    "rel": child.name,
+                    "name": SheetSource(child).title(),
+                    "file": child.name,
+                })
+        except OSError:
+            continue
+
+    ordered_rels = [r for r in cm["order"] if r in folder_map]
+    for r in sorted(folder_map.keys(), key=str.lower):
+        if r not in ordered_rels:
+            ordered_rels.append(r)
+    if ordered_rels != cm["order"]:
+        cm["order"] = ordered_rels
+        dirty = True
+    if dirty:
+        _save_folder_meta(meta)
+
+    folders = [folder_map[r] for r in ordered_rels]
+    total = len(unfiled) + sum(len(f["sheets"]) for f in folders)
+    place["connection"] = cid_eff
+    save_place(place)
+    return {
+        "ok": True,
+        "connections": [{k: r[k] for k in ("id", "name", "color", "starred")} for r in rows],
+        "connection": {"id": cid_eff, "name": row["name"]},
+        "folders": folders,
+        "unfiled": unfiled,
+        "totalSheets": total,
+        "open": place.get("open") or "",
+    }
+
+
+def rename_folder(cid: str, rel: str, name: str) -> dict[str, Any]:
+    row = connection(cid)
+    if row is None:
+        return {"ok": False, "error": "no such connection"}
+    clean = _clean_rel(rel)
+    if not clean:
+        return {"ok": False, "error": "cannot rename the root folder"}
+    root = Path(row["path"]).resolve()
+    target = _under(root, clean)
+    if target is None or not target.is_dir() or target == root or TRASH_NAME in target.relative_to(root).parts:
+        return {"ok": False, "error": "that folder is not in this connection"}
+    name, why = _clean_name(name)
+    if why:
+        return {"ok": False, "error": why}
+    if not name or name.startswith("."):
+        return {"ok": False, "error": "choose a valid folder name"}
+    if name == target.name:
+        return {"ok": True, "rel": clean, "name": target.name, "same": True}
+    parent = target.parent
+    if name.lower() == target.name.lower():
+        dest = parent / name
+    else:
+        dest = free_dir(parent, name)
+    try:
+        os.replace(target, dest)
+    except OSError:
+        return {"ok": False, "error": "could not rename that folder"}
+    new_rel = _rel_of(row, dest)
+    place = load_place()
+    op = place.get("open") or ""
+    prefix = f"{cid}|{clean}/"
+    if op.startswith(prefix):
+        place["open"] = f"{cid}|{new_rel}/{op[len(prefix):]}"
+    if place.get("folder") == clean:
+        place["folder"] = new_rel
+    save_place(place)
+    meta = _load_folder_meta()
+    cm = _conn_meta(meta, cid)
+    if clean in cm["tabs"]:
+        cm["tabs"][new_rel] = cm["tabs"].pop(clean)
+    if clean in cm["collapsed"]:
+        cm["collapsed"][new_rel] = cm["collapsed"].pop(clean)
+    cm["order"] = [new_rel if x == clean else x for x in cm["order"]]
+    _save_folder_meta(meta)
+    return {"ok": True, "rel": new_rel, "name": dest.name}
+
+
+def delete_folder(cid: str, rel: str, mode: str = "unfile") -> dict[str, Any]:
+    row = connection(cid)
+    if row is None:
+        return {"ok": False, "error": "no such connection"}
+    clean = _clean_rel(rel)
+    if not clean:
+        return {"ok": False, "error": "cannot delete the root folder"}
+    root = Path(row["path"]).resolve()
+    target = _under(root, clean)
+    if target is None or not target.is_dir() or target == root or TRASH_NAME in target.relative_to(root).parts:
+        return {"ok": False, "error": "that folder is not in this connection"}
+
+    sheets_in: list[SheetSource] = []
+    try:
+        for child in sorted(target.iterdir(), key=lambda p: p.name.lower()):
+            if SheetSource.is_sheet(child):
+                sheets_in.append(SheetSource(child))
+    except OSError:
+        return {"ok": False, "error": "could not inspect that folder"}
+
+    meta = _load_folder_meta()
+    cm = _conn_meta(meta, cid)
+    old_tab = cm["tabs"].get(clean, TAB_COLORS[0])
+
+    trash_dir = root / TRASH_NAME
+    trash_dir.mkdir(exist_ok=True)
+    moved_map: list[dict[str, str]] = []
+
+    if mode == "unfile" or not sheets_in:
+        for src in sheets_in:
+            old_rel = _rel_of(row, src.data_path)
+            try:
+                moved = _relocate(src, root, free_stem(root, src.title()))
+            except OSError:
+                return {"ok": False, "error": "could not move sheets out of that folder"}
+            new_rel = _rel_of(row, moved.data_path)
+            _fix_place(cid, old_rel, new_rel)
+            _move_widths(cid, old_rel, new_rel)
+            moved_map.append({"old_rel": old_rel, "new_rel": new_rel})
+        dest = free_dir(trash_dir, f"{target.name}--{time.strftime('%Y%m%d-%H%M%S')}")
+        try:
+            os.replace(target, dest)
+        except OSError:
+            return {"ok": False, "error": "could not remove that folder"}
+        trash_rel = _rel_of(row, dest)
+    else:
+        dest = free_dir(trash_dir, f"{target.name}--{time.strftime('%Y%m%d-%H%M%S')}")
+        try:
+            os.replace(target, dest)
+        except OSError:
+            return {"ok": False, "error": "could not delete that folder"}
+        trash_rel = _rel_of(row, dest)
+        place = load_place()
+        op = place.get("open") or ""
+        if op.startswith(f"{cid}|{clean}/"):
+            place["open"] = ""
+            save_place(place)
+
+    cm["tabs"].pop(clean, None)
+    cm["collapsed"].pop(clean, None)
+    cm["order"] = [x for x in cm["order"] if x != clean]
+    _save_folder_meta(meta)
+    return {
+        "ok": True,
+        "rel": clean,
+        "mode": mode,
+        "moved": moved_map,
+        "trash": trash_rel,
+        "tab": old_tab,
+    }
+
+
+def set_folder_meta(cid: str, rel: str | None, tab: str | None, collapsed: Any, order: Any) -> dict[str, Any]:
+    row = connection(cid)
+    if row is None:
+        return {"ok": False, "error": "no such connection"}
+    meta = _load_folder_meta()
+    cm = _conn_meta(meta, cid)
+    clean = _clean_rel(rel) if rel else ""
+    if clean and tab in TAB_COLORS:
+        cm["tabs"][clean] = tab
+    if clean and isinstance(collapsed, bool):
+        cm["collapsed"][clean] = collapsed
+    if isinstance(order, list):
+        cm["order"] = [str(x) for x in order if isinstance(x, str)]
+    _save_folder_meta(meta)
+    return {"ok": True}
+
+
+def duplicate_sheet(cid: str, rel: str) -> dict[str, Any]:
+    src, why = resolve(cid, rel)
+    if src is None:
+        return {"ok": False, "error": why}
+    row = connection(cid)
+    folder = src.data_path.parent
+    stem = free_stem(folder, f"{src.title()} copy")
+    dest_data = folder / (stem + src.data_path.suffix)
+    try:
+        shutil.copy2(src.data_path, dest_data)
+        if src.notes_state() == "ours":
+            shutil.copy2(src.notes_path, folder / (stem + SheetSource.NOTES_EXT))
+    except OSError:
+        return {"ok": False, "error": "could not duplicate that sheet"}
+    return {"ok": True, "rel": _rel_of(row, dest_data), "title": stem}
+
+
+def restore_item(cid: str, trash_rel: str, target_folder: str = "", name: str = "", tab: str = "") -> dict[str, Any]:
+    row = connection(cid)
+    if row is None:
+        return {"ok": False, "error": "no such connection"}
+    root = Path(row["path"]).resolve()
+    tpath = _under(root, trash_rel)
+    if tpath is None or not tpath.exists():
+        return {"ok": False, "error": "trashed item not found"}
+    if tpath.is_dir():
+        base_name = name or tpath.name.split("--", 1)[0] or "Restored folder"
+        dest = free_dir(root, base_name)
+        try:
+            os.replace(tpath, dest)
+        except OSError:
+            return {"ok": False, "error": "could not restore folder"}
+        new_rel = _rel_of(row, dest)
+        if tab in TAB_COLORS:
+            meta = _load_folder_meta()
+            cm = _conn_meta(meta, cid)
+            cm["tabs"][new_rel] = tab
+            _save_folder_meta(meta)
+        return {"ok": True, "kind": "folder", "rel": new_rel, "name": dest.name}
+    src = SheetSource.of(tpath)
+    if src is None:
+        return {"ok": False, "error": "not a sheet"}
+    dest_folder = _under(root, target_folder) if target_folder else root
+    if dest_folder is None or not dest_folder.is_dir():
+        dest_folder = root
+    base_stem = name or src.title().split("--", 1)[0] or "Restored sheet"
+    try:
+        moved = _relocate(src, dest_folder, free_stem(dest_folder, base_stem))
+    except OSError:
+        return {"ok": False, "error": "could not restore sheet"}
+    return {"ok": True, "kind": "sheet", "rel": _rel_of(row, moved.data_path), "title": moved.title()}
+
 # ---------- DEX skins: same read-only shelf as ROSEDOC MED ----------
 SKIN_DEFAULT = "cc.dex"
 SKIN_CODE_RE = re.compile(r"[a-z0-9]+\.[a-z0-9]{3}")
@@ -843,6 +1155,13 @@ def serve_skin(handler: Any, path: str) -> bool:
     if path == "/skins/active":
         handler._json(200, {"ok": True, "skin": skin_active()})
         return True
+    if path == "/skins/spell/spell.js":
+        f = builtin_skins() / "spell" / "spell.js"
+        if f.is_file():
+            handler._bytes(200, SKIN_TYPES[".js"], f.read_bytes())
+            return True
+        handler._bytes(200, SKIN_TYPES[".js"], b"/* spell helper optional */")
+        return True
     if path == "/skins/dsc-load.js":
         f = builtin_skins() / "dsc-load.js"
         if not f.is_file():
@@ -915,6 +1234,9 @@ class Handler(SimpleHTTPRequestHandler):
         q = {k: v[0] for k, v in parse_qs(url.query).items()}
         if path == "/api/health":
             return self._json(200, {"ok": True, "sku": SKU, "t": int(time.time())})
+        if path == "/api/tree":
+            with LOCK:
+                return self._json(200, tree_view(q.get("c")))
         if path == "/api/browse":
             with LOCK:
                 return self._json(200, browse(q.get("c"), q.get("rel")))
@@ -954,6 +1276,16 @@ class Handler(SimpleHTTPRequestHandler):
                 res = delete_sheet(str(body.get("c") or ""), str(body.get("rel") or ""))
             elif path == "/api/folder":
                 res = new_folder(str(body.get("c") or ""), str(body.get("folder") or ""), str(body.get("name") or ""))
+            elif path == "/api/duplicate":
+                res = duplicate_sheet(str(body.get("c") or ""), str(body.get("rel") or ""))
+            elif path == "/api/folder/rename":
+                res = rename_folder(str(body.get("c") or ""), str(body.get("rel") or ""), str(body.get("name") or ""))
+            elif path == "/api/folder/delete":
+                res = delete_folder(str(body.get("c") or ""), str(body.get("rel") or ""), str(body.get("mode") or "unfile"))
+            elif path == "/api/folder/meta":
+                res = set_folder_meta(str(body.get("c") or ""), body.get("rel"), body.get("tab"), body.get("collapsed"), body.get("order"))
+            elif path == "/api/restore":
+                res = restore_item(str(body.get("c") or ""), str(body.get("trash") or ""), str(body.get("folder") or ""), str(body.get("name") or ""), str(body.get("tab") or ""))
             elif path == "/api/export":
                 res = export_values(str(body.get("c") or ""), str(body.get("rel") or ""), body.get("text"))
             else:

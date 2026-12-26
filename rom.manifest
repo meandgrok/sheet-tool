@@ -1,5 +1,5 @@
 {
-  "title": "SHEET (working name)",
+  "title": "roseCELL",
   "sku": "cc.sht",
   "id": "cc.sht",
   "profile": "desk",
@@ -14,5 +14,6 @@
   "description": "A small spreadsheet. Plain CSV in the file cabinet, notes beside it. Slice 0, loopback only.",
   "producer_id": "cc",
   "producer": "CC",
-  "producer_chip": "cc"
+  "producer_chip": "cc",
+  "category": "Rose Suite"
 }

@@ -7,7 +7,7 @@
 (function (root) {
   "use strict";
 
-  var TYPES = ["text", "number", "percent", "currency"];
+  var TYPES = ["text", "number", "percent", "tag", "check", "formula", "currency"];
   var DEFAULT_WIDTH = 120;
   var MIN_WIDTH = 40;
   var MAX_WIDTH = 800;
@@ -324,14 +324,29 @@
   }
 
   // What a typed value becomes in a column of this type (the stored raw text).
-  function commitValue(type, input) {
+  function parseCheck(raw) {
+    var s = String(raw == null ? "" : raw).trim().toLowerCase();
+    if (!s) return null;
+    if (s === "true" || s === "yes" || s === "1" || s === "x" || s === "✓") return true;
+    if (s === "false" || s === "no" || s === "0") return false;
+    return null;
+  }
+
+  function commitValue(type, input, unit) {
     var s = String(input == null ? "" : input);
-    if (s.charAt(0) === "=" || type === "text" || !type) return s;
+    if (s.charAt(0) === "=" || type === "text" || type === "tag" || type === "formula" || !type) return s;
     if (!s.trim()) return "";
     var t = s.trim();
+    if (type === "check") {
+      var b = parseCheck(t);
+      return b === null ? s : (b ? "TRUE" : "FALSE");
+    }
     if (type === "percent" && t.charAt(t.length - 1) !== "%") {
       var bare = parseNumber(t);
       return bare == null ? s : tidy(bare / 100);
+    }
+    if (unit && t.length > unit.length && t.slice(-unit.length).toLowerCase() === String(unit).toLowerCase()) {
+      t = t.slice(0, -unit.length).trim();
     }
     var n = parseNumber(t);
     return n == null ? s : tidy(n);
@@ -355,13 +370,25 @@
   }
 
   // decimals: a column's fixed places (0, 1 or 2); anything else = Auto (the type's own rule, as before)
-  var DECIMALS = [0, 1, 2];
+  var DECIMALS = [0, 1, 2, 3, 4, 5, 6];
   function decimalsOf(d) {
     var n = typeof d === "number" ? d : (d === "" || d == null ? NaN : parseInt(d, 10));
     return DECIMALS.indexOf(n) >= 0 ? n : null;
   }
-  function formatValue(value, type, decimals) {
+  function formatUnit(numStr, unit) {
+    if (!unit) return numStr;
+    var u = String(unit);
+    if (u === "s" || u === "ms" || u === "%" || u === "×" || u === "x" || u.charAt(0) === "/") return numStr + u;
+    return numStr + " " + u;
+  }
+
+  function formatValue(value, type, decimals, unit) {
     if (value == null || value === "") return "";
+    if (type === "check") {
+      var b = parseCheck(value);
+      return b === null ? String(value) : (b ? "TRUE" : "FALSE");
+    }
+    if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
     if (typeof value === "string") return value;
     if (typeof value === "object" && value.error) return value.error;
     if (typeof value !== "number") return String(value);
@@ -371,9 +398,21 @@
       var s = d == null ? fixed(value, 2, 2) : fixed(value, d, d);
       return s.charAt(0) === "-" ? "-$" + s.slice(1) : "$" + s;
     }
-    if (d != null) return fixed(value, d, d);
-    if (type === "number") return fixed(value, 4, 0);
-    return tidy(value);
+    var out = d != null ? fixed(value, d, d) : (type === "number" || type === "formula" ? fixed(value, 4, 0) : tidy(value));
+    return (type === "number" || type === "formula") && unit ? formatUnit(out, unit) : out;
+  }
+
+  // Column type changed to Percent: a plain number typed as text (15, 50) means 15%, 50%,
+  // so store it as the ratio percent columns keep (0.15, 0.5). A value already written
+  // with % (15%) already reads as a ratio. Formulas and non-numbers are left as they are.
+  function textToPercentRaw(raw) {
+    var s = String(raw == null ? "" : raw);
+    var t = s.trim();
+    if (!t || t.charAt(0) === "=") return s;
+    var n = parseNumber(t);
+    if (n == null) return s;
+    if (t.indexOf("%") >= 0) return s;
+    return tidy(n / 100);
   }
 
   // What the editor shows for a stored raw value.
@@ -385,8 +424,18 @@
   }
 
   // ---------- formulas ----------
-  var FUNCS = ["SUM", "AVERAGE", "MIN", "MAX", "COUNT", "ROUND"];
+  var FUNCS = ["SUM", "AVG", "AVERAGE", "MIN", "MAX", "COUNT", "ROUND", "IF"];
 
+  var ERR_DETAILS = {
+    "#DIV/0!": "Divide by zero",
+    "#REF!": "Bad reference",
+    "#NAME?": "Unknown function",
+    "#CYCLE!": "Circular reference",
+    "#VALUE!": "Invalid value",
+    "#N/A": "Wrong number of arguments",
+    "#ERROR!": "Check parentheses"
+  };
+  function errorDetail(code) { return ERR_DETAILS[code] || "Formula error"; }
   function err(code) { return { error: code }; }
   function isErr(v) { return v != null && typeof v === "object" && v.error; }
 
@@ -411,7 +460,9 @@
       }
       m = /^[A-Za-z_][A-Za-z0-9_.]*/.exec(src.slice(i));
       if (m) { out.push({ t: "name", v: m[0].toUpperCase() }); i += m[0].length; continue; }
-      if ("+-*/&(),".indexOf(ch) >= 0) { out.push({ t: ch }); i += 1; continue; }
+      var two = src.slice(i, i + 2);
+      if (two === "<>" || two === "<=" || two === ">=") { out.push({ t: two }); i += 2; continue; }
+      if ("+-*/^&(),=<>".indexOf(ch) >= 0) { out.push({ t: ch }); i += 1; continue; }
       if (ch === '"') { // fixes dec16c: "quoted text", "" is one quote
         var j = i + 1, str = "", closed = false;
         while (j < src.length) {
@@ -436,8 +487,15 @@
     function peek() { return toks[p]; }
     function take(t) { if (!toks[p] || toks[p].t !== t) throw new Error("#ERROR!"); return toks[p++]; }
     function expr() {
+      var left = concat();
+      while (peek() && (peek().t === "=" || peek().t === "<>" || peek().t === "<" || peek().t === "<=" || peek().t === ">" || peek().t === ">=")) {
+        var op = toks[p++].t; left = { k: "cmp", op: op, a: left, b: concat() };
+      }
+      return left;
+    }
+    function concat() {
       var left = arith();
-      while (peek() && peek().t === "&") { p++; left = { k: "bin", op: "&", a: left, b: arith() }; } // fixes dec16b: text join
+      while (peek() && peek().t === "&") { p++; left = { k: "bin", op: "&", a: left, b: arith() }; }
       return left;
     }
     function arith() {
@@ -446,8 +504,13 @@
       return left;
     }
     function term() {
+      var left = power();
+      while (peek() && (peek().t === "*" || peek().t === "/")) { var op = toks[p++].t; left = { k: "bin", op: op, a: left, b: power() }; }
+      return left;
+    }
+    function power() {
       var left = unary();
-      while (peek() && (peek().t === "*" || peek().t === "/")) { var op = toks[p++].t; left = { k: "bin", op: op, a: left, b: unary() }; }
+      if (peek() && peek().t === "^") { p++; left = { k: "bin", op: "^", a: left, b: power() }; }
       return left;
     }
     function unary() {
@@ -566,10 +629,32 @@
           if (n.op === "+") return a + b;
           if (n.op === "-") return a - b;
           if (n.op === "*") return a * b;
+          if (n.op === "^") return Math.pow(a, b);
           if (b === 0) throw new Error("#DIV/0!");
           return a / b;
         }
+        case "cmp": {
+          var ca = run(n.a), cb = run(n.b);
+          if (isErr(ca)) throw new Error(ca.error);
+          if (isErr(cb)) throw new Error(cb.error);
+          if (n.op === "=") return ca == cb;
+          if (n.op === "<>") return ca != cb;
+          var na = typeof ca === "number" ? ca : num(ca);
+          var nb = typeof cb === "number" ? cb : num(cb);
+          if (n.op === "<") return na < nb;
+          if (n.op === "<=") return na <= nb;
+          if (n.op === ">") return na > nb;
+          if (n.op === ">=") return na >= nb;
+          return false;
+        }
         case "fn": {
+          if (n.name === "IF") {
+            if (n.args.length < 2 || n.args.length > 3) throw new Error("#N/A");
+            var cond = run(n.args[0]);
+            if (isErr(cond)) throw new Error(cond.error);
+            var truthy = typeof cond === "boolean" ? cond : (typeof cond === "number" ? cond !== 0 : (String(cond).toLowerCase() === "true"));
+            return truthy ? run(n.args[1]) : (n.args.length === 3 ? run(n.args[2]) : "");
+          }
           if (n.name === "ROUND") {
             if (n.args.length < 1 || n.args.length > 2) throw new Error("#N/A");
             var x = num(run(n.args[0]));
@@ -582,7 +667,7 @@
           }
           var list = nums(n.args);
           if (n.name === "SUM") return list.reduce(function (s, v) { return s + v; }, 0);
-          if (n.name === "AVERAGE") { if (!list.length) throw new Error("#DIV/0!"); return list.reduce(function (s, v) { return s + v; }, 0) / list.length; }
+          if (n.name === "AVERAGE" || n.name === "AVG") { if (!list.length) throw new Error("#DIV/0!"); return list.reduce(function (s, v) { return s + v; }, 0) / list.length; }
           if (n.name === "MIN") return list.length ? Math.min.apply(null, list) : 0;
           if (n.name === "MAX") return list.length ? Math.max.apply(null, list) : 0;
           throw new Error("#NAME?");
@@ -602,7 +687,7 @@
   function displayGrid(sheet, values) {
     values = values || evaluate(sheet);
     return values.map(function (row, r) {
-      return row.map(function (v, c) { return r === 0 ? String(v) : formatValue(v, sheet.cols[c].type, sheet.cols[c].decimals); });
+      return row.map(function (v, c) { return r === 0 ? String(v) : formatValue(v, sheet.cols[c].type, sheet.cols[c].decimals, sheet.cols[c].unit); });
     });
   }
 
@@ -704,7 +789,7 @@
   }
 
   // ---------- the .md sidecar: YAML front matter + notes ----------
-  var SIDE_KEYS = ["name", "type", "width", "note", "decimals"];
+  var SIDE_KEYS = ["name", "type", "width", "note", "decimals", "unit", "align", "tags"];
 
   function yq(s) {
     s = String(s == null ? "" : s);
@@ -785,6 +870,9 @@
       if (isFinite(w)) col.width = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, w));
       if (sc.note) col.note = String(sc.note);
       if (decimalsOf(sc.decimals) != null) col.decimals = decimalsOf(sc.decimals);
+      if (sc.unit) col.unit = String(sc.unit);
+      if (sc.align && ["auto", "left", "center", "right"].indexOf(sc.align) >= 0) col.align = sc.align;
+      if (sc.tags) { try { col.tags = JSON.parse(sc.tags); } catch (e) {} }
       if (sc.extra && Object.keys(sc.extra).length) col.extra = sc.extra;
     });
     return sheet;
@@ -793,7 +881,7 @@
   function sidecarNeeded(sheet) {
     if ((sheet.notes || "").trim()) return true;
     return sheet.cols.some(function (c) {
-      return (c.type && c.type !== "text") || c.width !== DEFAULT_WIDTH || (c.note || "").trim() || decimalsOf(c.decimals) != null || (c.extra && Object.keys(c.extra).length);
+      return (c.type && c.type !== "text") || c.width !== DEFAULT_WIDTH || (c.note || "").trim() || decimalsOf(c.decimals) != null || (c.unit || "").trim() || (c.align && c.align !== "auto") || (c.tags && c.tags.length) || (c.extra && Object.keys(c.extra).length) || (sheet.meta && sheet.meta.tints);
     });
   }
 
@@ -811,6 +899,9 @@
       lines.push("    type: " + (TYPES.indexOf(c.type) >= 0 ? c.type : "text"));
       lines.push("    width: " + String(c.width || DEFAULT_WIDTH));
       if (decimalsOf(c.decimals) != null) lines.push("    decimals: " + decimalsOf(c.decimals));
+      if ((c.unit || "").trim()) lines.push("    unit: " + yq(c.unit.trim()));
+      if (c.align && c.align !== "auto") lines.push("    align: " + yq(c.align));
+      if (c.tags && c.tags.length) lines.push("    tags: " + yq(JSON.stringify(c.tags)));
       if ((c.note || "").trim()) lines.push("    note: " + yq(c.note.trim()));
       if (c.extra) Object.keys(c.extra).forEach(function (k) {
         if (/^[A-Za-z_][\w-]*$/.test(k)) lines.push("    " + k + ": " + yq(c.extra[k]));
@@ -846,7 +937,7 @@
     getRaw: getRaw, setRaw: setRaw,
     insertRow: insertRow, deleteRow: deleteRow, moveRow: moveRow,
     insertCol: insertCol, deleteCol: deleteCol, moveCol: moveCol, setWidth: setWidth, adjustFormula: adjustFormula,
-    parseNumber: parseNumber, commitValue: commitValue, formatValue: formatValue, editText: editText,
+    parseNumber: parseNumber, parseCheck: parseCheck, commitValue: commitValue, textToPercentRaw: textToPercentRaw, formatValue: formatValue, editText: editText, isErr: isErr, errorDetail: errorDetail,
     parseFormula: parseFormula, evaluate: evaluate, displayGrid: displayGrid,
     sortRows: sortRows, isTotalsRow: isTotalsRow, filterRows: filterRows,
     pasteBlock: pasteBlock, copyBlock: copyBlock, valuesTable: valuesTable,

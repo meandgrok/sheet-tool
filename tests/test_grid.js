@@ -181,4 +181,24 @@ assert.strictEqual(G.fileAdapter.save(z, "csv"), "\n");
 const zl = G.fileAdapter.load("\n", "csv", null);
 assert.deepStrictEqual([zl.cols.length, zl.cols[0].name, zl.rows.length], [1, "", 0]);
 
+// --- Proof fix: Text -> Percent keeps human numbers (15 -> 15%, not 1,500%) ---
+assert.strictEqual(G.textToPercentRaw('15'), '0.15', 'plain 15 stored as ratio 0.15');
+assert.strictEqual(G.textToPercentRaw('50'), '0.5', 'plain 50 stored as ratio 0.5');
+assert.strictEqual(G.textToPercentRaw('15%'), '15%', 'value already written with % kept');
+assert.strictEqual(G.textToPercentRaw('0.15%'), '0.15%', '0.15% kept');
+assert.strictEqual(G.textToPercentRaw('abc'), 'abc', 'non-number kept');
+assert.strictEqual(G.textToPercentRaw('=A1*2'), '=A1*2', 'formula kept');
+assert.strictEqual(G.textToPercentRaw(''), '', 'blank kept');
+const pctSheet = { cols: [{ name: 'Vals', type: 'percent', decimals: 0 }], rows: [['15'], ['50'], ['15%'], ['0.15%']].map(function (v) { return [G.textToPercentRaw(v[0])]; }) };
+const pctVals = G.evaluate(pctSheet);
+assert.deepStrictEqual([1, 2, 3].map(function (r) { return G.formatValue(pctVals[r][0], 'percent', 0); }), ['15%', '50%', '15%'], 'Text 15, 50, 15% display as 15%, 50%, 15% in Percent');
+assert.strictEqual(G.formatValue(pctVals[4][0], 'percent', 2), '0.15%', '0.15% stays 0.15% with 2 decimals');
+assert.deepStrictEqual(pctSheet.rows.map(function (r) { return r[0]; }), ['0.15', '0.5', '15%', '0.15%'], 'stored cells after conversion');
+// undo snapshot taken before the type change restores the exact raw text
+const beforePct = { cols: [{ name: 'Vals', type: 'text' }], rows: [['15'], ['50'], ['15%'], ['0.15%']] };
+const undoSnap = G.clone(beforePct);
+beforePct.rows.forEach(function (r) { r[0] = G.textToPercentRaw(r[0]); }); beforePct.cols[0].type = 'percent';
+assert.deepStrictEqual(undoSnap.rows.map(function (r) { return r[0]; }), ['15', '50', '15%', '0.15%'], 'undo snapshot keeps original raw strings');
+assert.strictEqual(undoSnap.cols[0].type, 'text', 'undo snapshot keeps Text type');
+
 console.log("test_grid.js ok");
