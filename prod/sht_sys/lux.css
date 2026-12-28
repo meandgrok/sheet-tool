@@ -255,3 +255,69 @@ html[data-rosewood-hosted="true"] .voss-toast.rw-toast { top: 12px; }
   border-right: 1px solid var(--rc-hair); color: var(--rc-brass) !important;
   font: italic 500 13px Georgia, "Palatino Linotype", Palatino, serif;
 }
+
+/* Proof gate 74fa12d fixes: borderless ghost overflow, quiet column-type popover, AA contrast */
+/* (the skin's dex-shell.css loads after lux.css and draws a bordered .rw-overflow-btn, so these win on specificity) */
+html body .rw-overflow-btn.rw-overflow-btn,
+html body .rw-overflow-btn.rw-overflow-btn:hover,
+html body .rw-overflow-btn.rw-overflow-btn:focus-visible,
+html body .rw-overflow-btn.rw-overflow-btn[aria-expanded="true"] { border-color: transparent; background: transparent; box-shadow: none; }
+html body .rw-overflow-btn.rw-overflow-btn:hover,
+html body .rw-overflow-btn.rw-overflow-btn:focus-visible { background: var(--lux-hover); }
+html body .rw-overflow-btn.rw-overflow-btn[aria-expanded="true"] { background: var(--lux-select); }
+
+/* Column-type popover: borderless ghost rows in the menu vocabulary, quiet hairline stepper */
+:root[data-dsc-skin] .type-popover .type-opt,
+:root[data-dsc-skin] .type-popover .type-opt.selected {
+  border: 1px solid transparent; background: transparent; box-shadow: none;
+  color: var(--lux-menu-ink); border-radius: 6px; font-weight: 500;
+}
+:root[data-dsc-skin] .type-popover .type-opt:hover { background: var(--dex-role-menu-hover, var(--lux-hover)); color: var(--lux-menu-ink); }
+:root[data-dsc-skin] .type-popover .type-opt.selected { background: var(--lux-select); color: var(--dex-role-select-ink, var(--lux-menu-ink)); font-weight: 600; }
+:root[data-dsc-skin] .type-popover .type-opt.selected:hover { background: var(--lux-select); }
+:root[data-dsc-skin] .type-popover .type-check { color: var(--rc-brass); }
+:root[data-dsc-skin] .type-popover .pop-sec-label { color: var(--lux-mute); }
+:root[data-dsc-skin][data-scheme="light"] .type-popover .pop-sec-label { color: color-mix(in srgb, var(--dex-role-ink) 72%, var(--dex-role-pop, var(--dex-role-app))); }
+:root[data-dsc-skin] .type-popover .dec-label { color: var(--lux-menu-ink); }
+
+:root[data-dsc-skin] .type-popover .unit-chip,
+:root[data-dsc-skin] .type-popover .unit-chip.active {
+  border: 1px solid transparent; background: transparent; box-shadow: none; color: var(--lux-menu-ink);
+}
+:root[data-dsc-skin] .type-popover .unit-chip:hover { background: var(--dex-role-menu-hover, var(--lux-hover)); color: var(--lux-menu-ink); }
+:root[data-dsc-skin] .type-popover .unit-chip.active { background: var(--lux-select); color: var(--dex-role-select-ink, var(--lux-menu-ink)); }
+
+:root[data-dsc-skin] .type-popover .stepper {
+  border: 1px solid var(--rc-hair); box-shadow: none; background: transparent; border-radius: 7px;
+}
+:root[data-dsc-skin] .type-popover .step-btn { background: transparent; color: var(--lux-menu-ink); }
+:root[data-dsc-skin] .type-popover .step-btn:hover:not(:disabled) { background: var(--dex-role-menu-hover, var(--lux-hover)); }
+:root[data-dsc-skin] .type-popover .step-val {
+  background: color-mix(in srgb, var(--lux-menu-ink) 5%, transparent); color: var(--lux-menu-ink);
+  border-left: 1px solid var(--rc-hair); border-right: 1px solid var(--rc-hair);
+}
+:root[data-dsc-skin] .type-popover .dec-preview { color: var(--lux-menu-ink); border-color: var(--rc-hair); background: color-mix(in srgb, var(--lux-menu-ink) 5%, transparent); }
+
+/* Unavailable decimals/unit rows stay legible (>= 4.5:1): no blanket fade; only the inert stepper buttons dim */
+:root[data-dsc-skin] .type-popover .dec-row.is-muted,
+:root[data-dsc-skin] .type-popover .unit-row.is-muted { opacity: 1; }
+:root[data-dsc-skin] .type-popover .is-muted .dec-label { color: var(--lux-mute); }
+:root[data-dsc-skin][data-scheme="light"] .type-popover .is-muted .dec-label { color: color-mix(in srgb, var(--dex-role-ink) 72%, var(--dex-role-pop, var(--dex-role-app))); }
+
+/* #ERR badge: skin danger ink on a soft danger wash */
+:root[data-dsc-skin] .err-badge {
+  background: color-mix(in srgb, var(--dex-danger, #A63F34) 12%, var(--dex-role-app));
+  color: var(--dex-danger, #A63F34);
+}
+:root[data-dsc-skin][data-scheme="light"] .err-badge {
+  background: color-mix(in srgb, var(--dex-danger, #A63F34) 10%, #FFFFFF);
+  color: color-mix(in srgb, var(--dex-danger, #A63F34) 82%, #000000);
+}
+
+/* Column-type popover glyph chips, inert stepper buttons and the unit placeholder: AA in both skins */
+:root[data-dsc-skin] .type-popover .type-ico { color: var(--lux-menu-ink); }
+:root[data-dsc-skin][data-scheme="light"] .type-popover .type-ico { color: color-mix(in srgb, var(--dex-role-ink) 88%, var(--dex-role-pop, #FAF7F0)); }
+:root[data-dsc-skin] .type-popover .step-btn:disabled { opacity: 1; color: var(--lux-mute); }
+:root[data-dsc-skin][data-scheme="light"] .type-popover .step-btn:disabled { color: color-mix(in srgb, var(--dex-role-ink) 68%, var(--dex-role-pop, #FAF7F0)); }
+:root[data-dsc-skin] .type-popover .unit-input::placeholder { color: var(--lux-mute); opacity: 1; }
+:root[data-dsc-skin][data-scheme="light"] .type-popover .unit-input::placeholder { color: color-mix(in srgb, var(--dex-role-ink) 68%, var(--dex-role-pop, #FAF7F0)); }
