@@ -60,3 +60,6 @@ temp/
 # OS junk
 Thumbs.db
 .DS_Store
+
+# Proof screenshots (local verification only)
+proof-shots/

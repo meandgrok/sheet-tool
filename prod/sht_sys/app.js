@@ -42,6 +42,10 @@
     toastUndoFn: null,
     dragPayload: null,
     isBlankHint: false,
+    notesState: "none",
+    filterQ: "",
+    railShut: false,
+    railQuery: "",
   };
 
   const $ = (id) => document.getElementById(id);
@@ -137,6 +141,10 @@
   }
 
   function showToast(msg, undoFn) {
+    try {
+      document.dispatchEvent(new CustomEvent("rw:toast", { detail: { rom: "cc.sht", text: msg, kind: "info" } }));
+      if (window.parent && window.parent !== window) window.parent.postMessage({ type: "rosewood:toast", rom: "cc.sht", message: msg, kind: "info" }, "*");
+    } catch (err) {}
     clearTimeout(state.toastTimer);
     el.vossToastMsg.textContent = msg;
     state.toastUndoFn = undoFn || null;
@@ -153,7 +161,7 @@
     state.saveError = errMsg || "";
     el.savedBadge.className = "saved-badge is-" + status;
     el.savedText.textContent = status === "saving" ? "saving…" : status;
-    el.savedBadge.title = errMsg || (status === "saved" ? "All changes saved" : "Saving changes…");
+    el.savedBadge.setAttribute("data-tip", errMsg || (status === "saved" ? "All changes saved" : "Saving changes…"));
   }
 
   function closeAllPopovers() {
@@ -166,7 +174,8 @@
     el.btnType.setAttribute("aria-expanded", "false");
     el.btnTint.setAttribute("aria-expanded", "false");
     el.btnSort.setAttribute("aria-expanded", "false");
-    el.btnOverflow.setAttribute("aria-expanded", "false");
+    if (el.btnOverflow) el.btnOverflow.setAttribute("aria-expanded", "false");
+    if (el.btnMore && !el.ctxMenu.hidden) el.btnMore.setAttribute("aria-expanded", "false");
     if (state.ctxRowEl) {
       state.ctxRowEl.classList.remove("rclick-target");
       state.ctxRowEl = null;
@@ -358,8 +367,8 @@
   }
 
   function updateUndoButtons() {
-    el.btnUndo.disabled = !state.undoStack.length;
-    el.btnRedo.disabled = !state.redoStack.length;
+    el.btnUndo.hidden = !state.undoStack.length;
+    el.btnRedo.hidden = !state.redoStack.length;
   }
 
   function scheduleSave() {
@@ -371,6 +380,7 @@
 
   async function flushSave() {
     if (!state.activeRel || !state.sheet) return;
+    if (window.RCNotes) RCNotes.read();
     const text = SHT.fileAdapter.save(state.sheet, state.sheetKind);
     const notes = SHT.fileAdapter.sidecar(state.sheet, state.hadSidecar);
     const widths = state.sheet.cols.map((c) => c.width || SHT.DEFAULT_WIDTH);
@@ -474,7 +484,7 @@
         folderSvg(folder.tab) +
         '<span class="folder-name">' + escHtml(folder.name) + '</span>' +
         '<span class="folder-qty">' + folder.sheets.length + '</span>' +
-        '<button type="button" class="dots-pill" title="Folder actions">···</button>';
+        '<button type="button" class="dots-pill" data-tip="Folder actions" aria-label="Folder actions">···</button>';
 
       row.addEventListener("click", (e) => {
         if (e.target.closest(".dots-pill") || e.target.closest("input")) return;
@@ -572,12 +582,12 @@
     item.innerHTML =
       sheetSvg(active) +
       '<span class="sheet-item-name">' + escHtml(s.name) + '</span>' +
-      '<button type="button" class="dots-pill" title="Sheet actions">···</button>';
+      '<button type="button" class="dots-pill" data-tip="Sheet actions" aria-label="Sheet actions">···</button>';
 
     item.addEventListener("click", (e) => {
       if (e.target.closest(".dots-pill") || e.target.closest("input")) return;
       openSheet(s.rel);
-      closeDrawer();
+      if (isNarrow()) closeDrawer();
     });
     item.addEventListener("dblclick", (e) => {
       if (e.target.closest(".dots-pill")) return;
@@ -882,12 +892,15 @@
     });
 
     btnCancel.addEventListener("click", closeModal);
+    el.vossModalActions.classList.remove("is-row");
     el.vossModalActions.append(btnUnfile, btnDeleteAll, btnCancel);
     el.vossModalBackdrop.hidden = false;
     btnUnfile.focus();
   }
 
   async function openSheet(rel) {
+    if (state.saveTimer) { clearTimeout(state.saveTimer); state.saveTimer = null; await flushSave(); }
+    else if (window.RCNotes) RCNotes.read();
     if (state.activeRel && state.sheet) {
       state.perSheetMem[state.activeRel] = {
         sel: Object.assign({}, state.sel),
@@ -905,7 +918,10 @@
     state.activeFolder = findFolderForRel(rel);
     state.sheetKind = res.kind || "csv";
     state.hadSidecar = res.notes_state === "ours";
+    state.notesState = res.notes_state || "none";
     state.rev = res.rev || "";
+    state.filterQ = "";
+    if ($("filter")) $("filter").value = "";
     state.sheet = SHT.fileAdapter.load(res.text || "", state.sheetKind, res.notes_state === "ours" ? res.notes : null);
     if (Array.isArray(res.widths)) {
       res.widths.forEach((w, i) => {
@@ -936,6 +952,8 @@
 
     el.noSheetsEmpty.hidden = true;
     recompute();
+    if (window.RCNotes) RCNotes.paint(true);
+    syncNotesButton();
     setSaveStatus("saved");
     renderSidebar();
     renderAll();
@@ -955,6 +973,8 @@
     state.display = null;
     el.ledgerTable.innerHTML = "";
     el.noSheetsEmpty.hidden = false;
+    if (window.RCNotes) RCNotes.setOpen(false);
+    syncNotesButton();
     renderBreadcrumb();
     renderToolbar();
     renderFormulaBar();
@@ -996,6 +1016,7 @@
     if (t === "percent") return { cls: "tp-sec", chip: "%", label: "Percent", pill: "% Pct" };
     if (t === "check") return { cls: "tp-dec", chip: "☑", label: "Check", pill: "☑ Check" };
     if (t === "formula") return { cls: "tp-calc", chip: "fx", label: "Formula", pill: "fx Calc" };
+    if (t === "currency") return { cls: "tp-num", chip: "$", label: "Currency", pill: "$ Cur" };
     if (t === "number" && col.unit) {
       const u = col.unit === "s" ? "Sec" : col.unit;
       const svg = col.unit === "s"
@@ -1032,7 +1053,7 @@
 
     const activeCol = state.sheet.cols[Math.min(state.sel.c, state.sheet.cols.length - 1)];
     const effAlign = getEffectiveAlign(activeCol);
-    el.btnAlign.title = "Align (" + (activeCol.align || "auto") + ")";
+    el.btnAlign.setAttribute("data-tip", "Align (" + (activeCol.align || "auto") + ")");
     if (effAlign === "right") {
       el.alignIcon.innerHTML = '<path d="M2 3.5H12M5 7H12M3.5 10.5H12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>';
     } else if (effAlign === "center") {
@@ -1205,11 +1226,11 @@
       if (SHT.isErr(v)) {
         el.fxPreview.textContent = "→ #ERR";
         el.fxPreview.className = "fx-preview is-err";
-        el.fxPreview.title = SHT.errorDetail(v.error);
+        el.fxPreview.setAttribute("data-tip", SHT.errorDetail(v.error));
       } else {
         el.fxPreview.textContent = "→ " + SHT.formatValue(v, col.type, col.decimals, col.unit);
         el.fxPreview.className = "fx-preview";
-        el.fxPreview.title = "";
+        el.fxPreview.setAttribute("data-tip", "");
       }
       el.fxPreview.hidden = false;
     } else {
@@ -1285,7 +1306,7 @@
 
     const corner = document.createElement("th");
     corner.className = "corner-th";
-    corner.title = "Select all";
+    corner.setAttribute("data-tip", "Select all");
     corner.innerHTML = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none">' +
       '<rect x="2" y="2" width="3" height="3" rx="0.8" fill="#B4A895"/>' +
       '<rect x="7" y="2" width="3" height="3" rx="0.8" fill="#B4A895"/>' +
@@ -1304,7 +1325,7 @@
         '<div class="th-inner">' +
         '<div class="th-top">' +
         '<span class="col-letter">' + SHT.colLetter(c) + '</span>' +
-        '<button type="button" class="type-pill ' + pm.cls + '" title="Change column type">' + (pm.pillHtml || escHtml(pm.pill)) + '</button>' +
+        '<button type="button" class="type-pill ' + pm.cls + '" data-tip="Change column type">' + (pm.pillHtml || escHtml(pm.pill)) + '</button>' +
         '</div>' +
         '<span class="col-title">' + escHtml(col.name) + '</span>' +
         '</div>' +
@@ -1328,6 +1349,14 @@
         e.preventDefault();
         openColMenu(c, e.clientX, e.clientY);
       });
+      if ((col.note || "").trim()) {
+        th.classList.add("has-note");
+        const mark = document.createElement("span");
+        mark.className = "col-note-mark";
+        mark.setAttribute("aria-hidden", "true");
+        th.appendChild(mark);
+        th.setAttribute("data-tip", "Column note: " + col.note.trim());
+      }
 
       const resizer = th.querySelector(".col-resizer");
       resizer.addEventListener("mousedown", (e) => startColResize(e, c));
@@ -1340,7 +1369,7 @@
 
     const gth = document.createElement("th");
     gth.className = "ghost-col";
-    gth.title = "Click to add column " + SHT.colLetter(nc);
+    gth.setAttribute("data-tip", "Click to add column " + SHT.colLetter(nc));
     gth.innerHTML = '<div class="ghost-col-inner"><span class="ghost-plus-circle">+</span><span class="ghost-col-letter">' + SHT.colLetter(nc) + '</span></div>';
     gth.addEventListener("click", () => materializeGhostColumn(null, true));
     htr.appendChild(gth);
@@ -1348,7 +1377,8 @@
     table.appendChild(thead);
 
     const tbody = document.createElement("tbody");
-    for (let r = 1; r <= nr; r++) {
+    const shownRows = visibleRowNumbers();
+    for (const r of shownRows) {
       const tr = document.createElement("tr");
       const rth = document.createElement("td");
       rth.className = "row-num" + (r >= b.r0 && r <= b.r1 && state.sel.r <= nr ? " active-row" : "");
@@ -1408,7 +1438,7 @@
           const badge = document.createElement("span");
           badge.className = "err-badge";
           badge.textContent = "#ERR";
-          badge.title = SHT.errorDetail(val.error) + " (" + val.error + ")";
+          badge.setAttribute("data-tip", SHT.errorDetail(val.error) + " (" + val.error + ")");
           td.appendChild(badge);
         } else if (col.type === "check") {
           const checked = SHT.parseCheck(raw) === true;
@@ -1434,7 +1464,7 @@
         } else {
           if ((col.type === "number" || col.type === "percent") && raw.trim() && raw.charAt(0) !== "=" && typeof val !== "number") {
             td.classList.add("cell-mismatch");
-            td.title = "Doesn't match " + (col.type === "percent" ? "Percent" : "Number");
+            td.setAttribute("data-tip", "Doesn't match " + (col.type === "percent" ? "Percent" : "Number"));
           }
           td.textContent = disp || "";
         }
@@ -1442,7 +1472,7 @@
         if (!isEditingThis && r === b.r1 && c === b.c1 && !isGhostPos(state.sel.r, state.sel.c)) {
           const fh = document.createElement("div");
           fh.className = "fill-handle";
-          fh.title = "Drag to fill, double-click to fill down";
+          fh.setAttribute("data-tip", "Drag to fill, double-click to fill down");
           fh.addEventListener("mousedown", (e) => startFillHandleDrag(e));
           fh.addEventListener("dblclick", (e) => {
             e.stopPropagation();
@@ -1453,6 +1483,14 @@
 
         td.addEventListener("mousedown", (e) => onCellMouseDown(e, r, c));
         td.addEventListener("dblclick", (e) => onCellDblClick(e, r, c));
+        td.addEventListener("contextmenu", (e) => {
+          if (isEditableTarget(e.target)) return;
+          e.preventDefault();
+          const bb = selBounds();
+          const inside = r >= bb.r0 && r <= bb.r1 && c >= bb.c0 && c <= bb.c1;
+          if (!inside) selectRange(r, c, r, c);
+          openCellMenu(r, c, e.clientX, e.clientY);
+        });
         tr.appendChild(td);
       }
 
@@ -2203,14 +2241,74 @@
     plus: '<svg width="13" height="13" viewBox="0 0 14 14" fill="none"><path d="M7 3V11M3 7H11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
   };
 
+  const MENU_ICON = {
+    "Rename": "rename", "Rename column": "rename", "Move to folder": "folder", "Duplicate": "copy", "Duplicate row": "copy",
+    "Export .csv": "export", "Export CSV": "export", "Delete": "trash", "Delete column": "trash", "Delete row": "trash", "Delete folder": "trash",
+    "New sheet here": "plus", "New sheet": "plus", "New folder": "folder-plus", "Column type": "type", "Sort A → Z": "sort-asc", "Sort Z → A": "sort-desc",
+    "Insert column left": "col-left", "Insert column right": "col-right", "Insert row above": "row-up", "Insert row below": "row-down",
+    "Column note…": "note", "Move column left": "arrow-left", "Move column right": "arrow-right", "Move row up": "arrow-up", "Move row down": "arrow-down",
+    "Cut": "cut", "Copy": "copy", "Paste": "paste", "Clear cells": "clear", "Sheet notes": "note", "Hide sheet notes": "note",
+    "Filter rows": "filter", "Keyboard shortcuts": "keyboard", "Show sheets": "rail", "Hide sheets": "rail", "Duplicate sheet": "copy",
+    "Top level": "folder", "Clear sort": "clear", "Clear filter": "clear",
+  };
+  function menuIconFor(it) {
+    if (it.rwIcon) return it.rwIcon;
+    if (it.checked) return "save";
+    return MENU_ICON[it.label] || (it.submenu ? "chevron" : "edit");
+  }
+  function fillMenuRow(btn, it) {
+    const l = document.createElement("span");
+    l.className = "ctx-l";
+    const ic = window.RW ? RW.icon(menuIconFor(it), "rw-ic ctx-ic") : document.createElement("span");
+    l.appendChild(ic);
+    const t = document.createElement("span");
+    t.textContent = it.label;
+    l.appendChild(t);
+    btn.appendChild(l);
+    if (it.submenu) {
+      const c = window.RW ? RW.icon("chevron", "rw-ic ctx-chev") : document.createElement("span");
+      btn.appendChild(c);
+    } else if (it.checked) {
+      const c = document.createElement("span");
+      c.className = "type-check";
+      c.textContent = "✓";
+      btn.appendChild(c);
+    } else if (it.kbd) {
+      const k = document.createElement("span");
+      k.className = "ctx-kbd";
+      k.textContent = it.kbd;
+      btn.appendChild(k);
+    }
+  }
+  function tidyDividers(menu) {
+    let prev = null;
+    Array.from(menu.children).forEach((c) => {
+      if (c.classList.contains("ctx-div")) {
+        if (!prev) c.remove();
+        else prev = c;
+        return;
+      }
+      prev = c;
+    });
+    if (prev && prev.classList.contains("ctx-div")) prev.remove();
+  }
+  let menuOwner = null;
   function showContextMenu(items, x, y, targetEl, alignRight) {
+    const owner = menuOwner;
+    menuOwner = null;
+    if (owner && !el.ctxMenu.hidden && el.ctxMenu.dataset.owner === owner) {
+      closeAllPopovers();
+      return;
+    }
     closeAllPopovers();
+    el.ctxMenu.dataset.owner = owner || "";
+    if (owner && el[owner]) el[owner].setAttribute("aria-expanded", "true");
     if (targetEl) {
       targetEl.classList.add("rclick-target");
       state.ctxRowEl = targetEl;
     }
     el.ctxMenu.innerHTML = "";
-    items.forEach((it) => {
+    items.filter((it) => !it.hidden).forEach((it) => {
       if (it.div) {
         const d = document.createElement("div");
         d.className = "ctx-div";
@@ -2223,11 +2321,9 @@
       }
       const btn = document.createElement("button");
       btn.type = "button";
+      btn.setAttribute("role", "menuitem");
       btn.className = "ctx-row" + (it.danger ? " danger" : "");
-      const rightHtml = it.submenu
-        ? '<span style="color:var(--voss-ink-muted);font-size:11px">▸</span>'
-        : (it.kbd ? '<span class="ctx-kbd">' + escHtml(it.kbd) + "</span>" : "");
-      btn.innerHTML = '<span class="ctx-l">' + (it.icon || "") + "<span>" + escHtml(it.label) + "</span></span>" + rightHtml;
+      fillMenuRow(btn, it);
       if (it.submenu) {
         btn.addEventListener("mouseenter", () => openSubmenu(it.submenu, btn.getBoundingClientRect()));
         btn.addEventListener("click", (e) => {
@@ -2243,6 +2339,7 @@
       }
       el.ctxMenu.appendChild(btn);
     });
+    tidyDividers(el.ctxMenu);
     if (alignRight) {
       el.ctxMenu.hidden = false;
       const pw = el.ctxMenu.offsetWidth || 224;
@@ -2254,7 +2351,7 @@
 
   function openSubmenu(items, parentRect) {
     el.ctxSubmenu.innerHTML = "";
-    items.forEach((it) => {
+    items.filter((it) => !it.hidden).forEach((it) => {
       if (it.div) {
         const d = document.createElement("div");
         d.className = "ctx-div";
@@ -2263,14 +2360,16 @@
       }
       const btn = document.createElement("button");
       btn.type = "button";
+      btn.setAttribute("role", "menuitem");
       btn.className = "ctx-row";
-      btn.innerHTML = '<span class="ctx-l">' + (it.icon || "") + "<span>" + escHtml(it.label) + "</span></span>" + (it.checked ? '<span class="type-check">✓</span>' : "");
+      fillMenuRow(btn, it);
       btn.addEventListener("click", () => {
         closeAllPopovers();
         if (it.action) it.action();
       });
       el.ctxSubmenu.appendChild(btn);
     });
+    tidyDividers(el.ctxSubmenu);
     el.ctxSubmenu.hidden = false;
     const sw = el.ctxSubmenu.offsetWidth || 186;
     const sh = el.ctxSubmenu.offsetHeight || 120;
@@ -2300,14 +2399,12 @@
         action: () => moveSheetToFolder(sheetItem.rel, "", "Unfiled"),
       });
     }
-    if (!moveItems.length) {
-      moveItems.push({ label: "No other folders", action: () => {} });
-    }
+    const canMove = moveItems.length > 0;
 
     showContextMenu([
       { label: "Rename", icon: ICONS.rename, kbd: "F2", action: () => startInlineSheetRename(rowEl, sheetItem) },
-      { label: "Move to folder", icon: ICONS.folder, submenu: moveItems },
-      { label: "Duplicate", icon: ICONS.dup, kbd: "⌘D", action: () => duplicateSheetByRel(sheetItem.rel) },
+      { label: "Move to folder", icon: ICONS.folder, submenu: moveItems, hidden: !canMove },
+      { label: "Duplicate", icon: ICONS.dup, kbd: "Ctrl+D", action: () => duplicateSheetByRel(sheetItem.rel) },
       { label: "Export .csv", icon: ICONS.exp, action: async () => { if (state.activeRel !== sheetItem.rel) await openSheet(sheetItem.rel); exportActiveCsv(); } },
       { div: true },
       { label: "Delete", icon: ICONS.del, kbd: "⌫", danger: true, action: () => deleteSheetByRel(sheetItem) },
@@ -2324,7 +2421,7 @@
       b.type = "button";
       b.className = "tab-dot-btn" + (folder.tab === t ? " active" : "");
       b.style.background = TAB_HEX[t];
-      b.title = t;
+      b.setAttribute("data-tip", t);
       b.addEventListener("click", async () => {
         closeAllPopovers();
         folder.tab = t;
@@ -2349,6 +2446,7 @@
     const types = [
       { id: "text", label: "Text" },
       { id: "number", label: "Number" },
+      { id: "currency", label: "Currency" },
       { id: "percent", label: "Percent" },
       { id: "tag", label: "Tag" },
       { id: "check", label: "Check" },
@@ -2366,10 +2464,14 @@
       })) },
       { label: "Sort A → Z", action: () => applySort(c, "asc") },
       { label: "Sort Z → A", action: () => applySort(c, "desc") },
+      { label: "Column note…", hidden: notesOff(), action: () => editColNote(c) },
+      { div: true },
       { label: "Insert column left", action: () => insertColAt(c) },
       { label: "Insert column right", action: () => insertColAt(c + 1) },
+      { label: "Move column left", hidden: c <= 0, action: () => moveColTo(c, c - 1) },
+      { label: "Move column right", hidden: c >= state.sheet.cols.length - 1, action: () => moveColTo(c, c + 1) },
       { div: true },
-      { label: "Delete column", icon: ICONS.del, danger: true, action: () => deleteColAt(c) },
+      { label: "Delete column", icon: ICONS.del, danger: true, hidden: state.sheet.cols.length <= 1, action: () => deleteColAt(c) },
     ], x, y);
   }
 
@@ -2379,8 +2481,10 @@
       { label: "Insert row above", action: () => insertRowAt(r - 1) },
       { label: "Insert row below", action: () => insertRowAt(r) },
       { label: "Duplicate row", icon: ICONS.dup, action: () => duplicateRowAt(r) },
+      { label: "Move row up", hidden: r <= 1 || !!state.filterQ, action: () => moveRowTo(r, r - 1) },
+      { label: "Move row down", hidden: r >= state.sheet.rows.length || !!state.filterQ, action: () => moveRowTo(r, r + 1) },
       { div: true },
-      { label: "Delete row", icon: ICONS.del, danger: true, action: () => deleteRowAt(r) },
+      { label: "Delete row", icon: ICONS.del, danger: true, hidden: state.sheet.rows.length <= 1, action: () => deleteRowAt(r) },
     ], x, y);
   }
 
@@ -2552,15 +2656,41 @@
     scheduleSave();
   }
 
+  function isNarrow() { return window.innerWidth < 900; }
+  function railIsOpen() {
+    return isNarrow() ? el.sidebar.classList.contains("drawer-open") : !state.railShut;
+  }
+  function syncRailButtons() {
+    const open = railIsOpen();
+    el.railShut.setAttribute("aria-expanded", open ? "true" : "false");
+    el.drawerToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    el.drawerToggle.hidden = open;
+  }
   function openDrawer() {
-    el.sidebar.classList.add("drawer-open");
-    el.drawerScrim.hidden = false;
-    el.drawerToggle.setAttribute("aria-expanded", "true");
+    if (isNarrow()) {
+      el.sidebar.classList.add("drawer-open");
+      el.drawerScrim.hidden = false;
+    } else {
+      state.railShut = false;
+      document.getElementById("appShell").classList.remove("is-rail-shut");
+      try { localStorage.setItem("rosecell.railShut", "0"); } catch (e) {}
+    }
+    syncRailButtons();
   }
   function closeDrawer() {
-    el.sidebar.classList.remove("drawer-open");
-    el.drawerScrim.hidden = true;
-    el.drawerToggle.setAttribute("aria-expanded", "false");
+    if (isNarrow()) {
+      el.sidebar.classList.remove("drawer-open");
+      el.drawerScrim.hidden = true;
+    } else {
+      state.railShut = true;
+      document.getElementById("appShell").classList.add("is-rail-shut");
+      try { localStorage.setItem("rosecell.railShut", "1"); } catch (e) {}
+    }
+    syncRailButtons();
+  }
+  function toggleRail() {
+    if (railIsOpen()) closeDrawer();
+    else openDrawer();
   }
 
   function applyZoom(idx) {
@@ -2570,10 +2700,13 @@
     el.btnZoom.textContent = pct + "%";
   }
 
-  el.drawerToggle.addEventListener("click", () => {
-    if (el.sidebar.classList.contains("drawer-open")) closeDrawer();
-    else openDrawer();
-  });
+  el.drawerToggle.addEventListener("click", () => toggleRail());
+  el.railShut = $("railShut");
+  el.btnMore = $("btnMore");
+  el.railShut.addEventListener("click", () => toggleRail());
+  try { if (localStorage.getItem("rosecell.railShut") === "1") { state.railShut = true; document.getElementById("appShell").classList.add("is-rail-shut"); } } catch (e) {}
+  syncRailButtons();
+  window.addEventListener("resize", syncRailButtons);
   el.drawerScrim.addEventListener("click", closeDrawer);
 
   el.btnNewSheet.addEventListener("click", () => createNewSheet());
@@ -2581,7 +2714,6 @@
   el.btnNewFolder.addEventListener("click", () => createNewFolder());
   el.btnUndo.addEventListener("click", doUndo);
   el.btnRedo.addEventListener("click", doRedo);
-  el.btnExport.addEventListener("click", exportActiveCsv);
   el.btnZoom.addEventListener("click", () => applyZoom(2));
 
   el.vossToastUndo.addEventListener("click", async () => {
@@ -2721,19 +2853,22 @@
     });
   });
 
-  el.btnOverflow.addEventListener("click", (e) => {
+  el.btnMore.addEventListener("mousedown", (e) => { e.stopPropagation(); });
+  el.btnMore.addEventListener("click", (e) => {
     e.stopPropagation();
-    const r = el.btnOverflow.getBoundingClientRect();
+    const r = el.btnMore.getBoundingClientRect();
+    menuOwner = "btnMore";
     showContextMenu([
-      { label: "Cell / Tag Tint", action: () => positionPopover(el.tintPopover, r, false) },
-      { label: "Cycle Align", action: () => el.btnAlign.click() },
-      { label: "Sort A → Z", action: () => applySort(Math.min(state.sel.c, state.sheet.cols.length - 1), "asc") },
-      { label: "Sort Z → A", action: () => applySort(Math.min(state.sel.c, state.sheet.cols.length - 1), "desc") },
-    ], r.left, r.bottom + 6);
+      { label: "Export CSV", hidden: !state.sheet, action: () => exportActiveCsv() },
+      { label: "Duplicate sheet", kbd: "Ctrl+D", hidden: !state.activeRel, action: () => duplicateSheetByRel(state.activeRel) },
+      { label: "Clear filter", hidden: !state.filterQ, action: () => setFilter("") },
+      { div: true },
+      { label: "Keyboard shortcuts", kbd: "?", action: () => showShortcuts() },
+    ], r.right, r.bottom + 6, null, true);
   });
 
   document.addEventListener("mousedown", (e) => {
-    if (e.target.closest(".voss-popover") || e.target.closest(".ctx-menu") || e.target.closest("#btnType") || e.target.closest("#btnTint") || e.target.closest("#btnSort") || e.target.closest("#btnOverflow")) {
+    if (e.target.closest(".voss-popover") || e.target.closest(".ctx-menu") || e.target.closest("#btnType") || e.target.closest("#btnTint") || e.target.closest("#btnSort") || e.target.closest("#btnMore") || e.target.closest("#cartBtn")) {
       return;
     }
     closeAllPopovers();
@@ -2749,7 +2884,7 @@
   });
 
   document.addEventListener("paste", (e) => {
-    if (document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA")) return;
+    if (isEditableTarget(document.activeElement) || isEditableTarget(e.target)) return;
     const text = e.clipboardData && e.clipboardData.getData("text/plain");
     if (text && state.sheet) {
       e.preventDefault();
@@ -2770,18 +2905,25 @@
     }
     if (e.key === "Escape") {
       closeAllPopovers();
-      closeDrawer();
+      if (isNarrow()) closeDrawer();
       return;
     }
 
-    const inInput = document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA");
+    const inInput = isEditableTarget(document.activeElement);
+    if (mod && e.shiftKey && e.key.toLowerCase() === "n") { e.preventDefault(); toggleNotes(true); return; }
+    if (mod && e.shiftKey && e.key.toLowerCase() === "f") { e.preventDefault(); if (state.sheet) { el.filter.focus(); el.filter.select(); } return; }
+    if (mod && !e.shiftKey && e.key.toLowerCase() === "k") { e.preventDefault(); if (!railIsOpen()) openDrawer(); el.railSearch.focus(); el.railSearch.select(); return; }
+    if (mod && !e.shiftKey && e.key.toLowerCase() === "b") { e.preventDefault(); toggleRail(); return; }
+    if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); if (window.RCNotes) RCNotes.read(); clearTimeout(state.saveTimer); flushSave().then(() => showToast("Saved")); return; }
     if (inInput) return;
+    if (e.key === "?" && state.sheet) { e.preventDefault(); showShortcuts(); return; }
+    if (e.key === "F2" && state.activeRel && document.activeElement === el.bcSheet) { return; }
 
     if (mod && e.key.toLowerCase() === "z" && !e.shiftKey) { e.preventDefault(); doUndo(); return; }
     if (mod && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) { e.preventDefault(); doRedo(); return; }
     if (mod && e.key.toLowerCase() === "c") { e.preventDefault(); copySelection(false); return; }
     if (mod && e.key.toLowerCase() === "x") { e.preventDefault(); copySelection(true); return; }
-    if (mod && e.key.toLowerCase() === "n" && e.shiftKey) { e.preventDefault(); createNewFolder(); return; }
+    if (mod && e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); createNewFolder(); return; }
     if (mod && e.key.toLowerCase() === "n") { e.preventDefault(); createNewSheet(); return; }
     if (mod && e.key.toLowerCase() === "d" && state.activeRel) { e.preventDefault(); duplicateSheetByRel(state.activeRel); return; }
     if (mod && (e.key === "=" || e.key === "+")) { e.preventDefault(); applyZoom(state.zoomIdx + 1); return; }
@@ -2826,6 +2968,277 @@
       else startEditCell(state.sel.r, state.sel.c, { seed: e.key });
     }
   });
+
+
+  // ---------- cartridge menu (standalone top bar): Dress-up… ▸ per-ROM skin picker, Restart ROM ----------
+  function dressUpItems() {
+    const d = window.__dsc;
+    const choice = d && d.choice ? d.choice() : "system";
+    const items = [
+      { label: "Rom's own look", rwIcon: "decorate", checked: choice === "native", action: () => { if (d && d.pick) d.pick("native"); } },
+      { label: "Follow Rosewood OS", rwIcon: "decorate", checked: choice === "system", action: () => { if (d && d.pick) d.pick("system"); } },
+    ];
+    const shelf = d && d.list ? d.list().slice() : [];
+    const seen = new Set(shelf.map((x) => x.code));
+    [["cc.dex", "DEX_DARK"], ["cc.dxl", "DEX_LIGHT"]].forEach(([code, nm]) => { if (!seen.has(code)) shelf.push({ code: code, name: nm }); });
+    shelf.forEach((sk) => {
+      const label = sk.code === "cc.dex" ? "Orbital Obsidian" : sk.code === "cc.dxl" ? "Solar Alabaster" : String(sk.label || sk.name || sk.code).replace(/_/g, " ");
+      items.push({ label: label, rwIcon: "decorate", checked: choice === sk.code, action: () => { if (d && d.pick) d.pick(sk.code); } });
+    });
+    return items;
+  }
+  const cartBtn = $("cartBtn");
+  if (cartBtn) {
+    cartBtn.addEventListener("mousedown", (e) => { e.stopPropagation(); });
+    cartBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const r = cartBtn.getBoundingClientRect();
+      menuOwner = "cartBtn";
+      showContextMenu([
+        { label: "Dress-up…", rwIcon: "dress", submenu: dressUpItems() },
+        { div: true },
+        { label: "Restart ROM", rwIcon: "restart", action: () => location.reload() },
+      ], r.left, r.bottom + 6);
+    });
+  }
+
+  // ---------- restored roseCELL features: sheet notes, column notes, filter rows, row/column moves ----------
+  el.notesToggle = $("notesToggle");
+  el.notesDot = $("notesDot");
+  el.notesClose = $("notesClose");
+  el.filter = $("filter");
+  el.statusFilter = $("statusFilter");
+  el.filterCount = $("filterCount");
+  el.railSearch = $("railSearch");
+  el.vossModalText = $("vossModalText");
+
+  function notesOff() { return !state.sheet || state.notesState === "taken"; }
+
+  function syncNotesButton() {
+    const off = notesOff();
+    el.notesToggle.hidden = off;
+    if (off && window.RCNotes) RCNotes.setOpen(false);
+    const open = !!(window.RCNotes && RCNotes.isOpen());
+    el.notesToggle.setAttribute("aria-pressed", open ? "true" : "false");
+    el.notesToggle.classList.toggle("is-on", open);
+    const has = !!(state.sheet && (state.sheet.notes || "").trim());
+    el.notesDot.hidden = !has || open;
+    el.notesToggle.setAttribute("data-tip", open ? "Hide sheet notes" : (has ? "Sheet notes" : "Add sheet notes"));
+  }
+
+  function toggleNotes(focus) {
+    if (notesOff() || !window.RCNotes) return;
+    const open = !RCNotes.isOpen();
+    RCNotes.setOpen(open);
+    syncNotesButton();
+    if (open && focus !== false) RCNotes.focus();
+    else if (!open) el.gridWrap.focus();
+  }
+
+  if (window.RCNotes) {
+    RCNotes.bind({
+      has: () => !!state.sheet,
+      get: () => (state.sheet ? state.sheet.notes || "" : ""),
+      set: (md) => { if (state.sheet) state.sheet.notes = md; },
+      save: () => { scheduleSave(); syncNotesButton(); },
+      commit: (before, now) => {
+        if (!state.sheet) return;
+        const snap = SHT.clone(state.sheet);
+        snap.notes = before;
+        state.undoStack.push({ label: "Edit sheet notes", sheet: snap, sel: Object.assign({}, state.sel), sortState: state.sortState ? Object.assign({}, state.sortState) : null });
+        if (state.undoStack.length > MAX_UNDO) state.undoStack.shift();
+        state.redoStack = [];
+        state.sheet.notes = now;
+        updateUndoButtons();
+        scheduleSave();
+        syncNotesButton();
+      },
+      onToggle: () => syncNotesButton(),
+    });
+  }
+  el.notesToggle.addEventListener("click", () => toggleNotes(true));
+  el.notesClose.addEventListener("click", () => toggleNotes(false));
+
+  // undo/redo must also refresh the notes pane
+  const _renderAll = renderAll;
+  renderAll = function () {
+    _renderAll();
+    if (window.RCNotes && state.sheet && document.activeElement !== RCNotes.flow) RCNotes.paint(false);
+    syncNotesButton();
+    paintFilterStatus();
+  };
+
+  function visibleRowNumbers() {
+    const nr = state.sheet.rows.length;
+    if (!state.filterQ) {
+      const all = [];
+      for (let r = 1; r <= nr; r++) all.push(r);
+      return all;
+    }
+    return SHT.filterRows(state.sheet, state.filterQ, state.display).map((i) => i + 1);
+  }
+  function paintFilterStatus() {
+    const text = (!state.sheet || !state.filterQ) ? "" : visibleRowNumbers().length + " of " + state.sheet.rows.length;
+    if (el.statusFilter) el.statusFilter.textContent = text ? "Showing " + text + " rows" : "";
+    if (el.filterCount) { el.filterCount.textContent = text; el.filterCount.hidden = !text; }
+  }
+  function setFilter(q) {
+    state.filterQ = String(q || "");
+    if (el.filter.value !== state.filterQ) el.filter.value = state.filterQ;
+    if (state.sheet) { renderGrid(); renderStatusBar(); paintFilterStatus(); }
+  }
+  el.filter.addEventListener("input", () => setFilter(el.filter.value));
+  el.filter.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setFilter(""); el.gridWrap.focus(); }
+    if (e.key === "Enter") { e.preventDefault(); el.gridWrap.focus(); }
+  });
+
+  // column notes (restored): a small note per column, shown when hovering the column header
+  function editColNote(c) {
+    const col = state.sheet && state.sheet.cols[c];
+    if (!col || notesOff()) return;
+    promptModal({
+      title: "Note for column " + SHT.colLetter(c) + (col.name ? " · " + col.name : ""),
+      value: col.note || "",
+      ok: "Save note",
+      multiline: true,
+    }).then((v) => {
+      if (v == null || v === (col.note || "")) return;
+      pushUndo("Edit column note");
+      state.sheet.cols[c].note = v;
+      renderAll();
+      scheduleSave();
+    });
+  }
+
+  function moveRowTo(r, to) {
+    if (!state.sheet) return;
+    pushUndo("Move row");
+    if (!SHT.moveRow(state.sheet, r - 1, to - 1)) { state.undoStack.pop(); return; }
+    state.sel = { r: to, c: 0, r2: to, c2: state.sheet.cols.length - 1 };
+    recompute();
+    renderAll();
+    scheduleSave();
+  }
+  function moveColTo(c, to) {
+    if (!state.sheet) return;
+    pushUndo("Move column");
+    if (!SHT.moveCol(state.sheet, c, to)) { state.undoStack.pop(); return; }
+    state.sel = { r: 1, c: to, r2: state.sheet.rows.length, c2: to };
+    recompute();
+    renderAll();
+    scheduleSave();
+  }
+
+  function openCellMenu(r, c, x, y) {
+    if (!state.sheet) return;
+    const col = state.sheet.cols[c] || {};
+    showContextMenu([
+      { label: "Cut", kbd: "Ctrl+X", action: () => { el.gridWrap.focus(); copySelection(true); } },
+      { label: "Copy", kbd: "Ctrl+C", action: () => { el.gridWrap.focus(); copySelection(false); } },
+      { label: "Paste", kbd: "Ctrl+V", action: () => pasteFromClipboard() },
+      { label: "Clear cells", kbd: "Del", action: () => clearSelectionCells() },
+      { div: true },
+      { label: "Insert row above", action: () => insertRowAt(r - 1) },
+      { label: "Insert row below", action: () => insertRowAt(r) },
+      { label: "Move row up", hidden: r <= 1 || !!state.filterQ, action: () => moveRowTo(r, r - 1) },
+      { label: "Move row down", hidden: r >= state.sheet.rows.length || !!state.filterQ, action: () => moveRowTo(r, r + 1) },
+      { div: true },
+      { label: "Column note…", hidden: notesOff(), action: () => editColNote(c) },
+      { label: "Sort A → Z", action: () => applySort(c, "asc") },
+      { label: "Sort Z → A", action: () => applySort(c, "desc") },
+      { div: true },
+      { label: "Delete row", danger: true, hidden: state.sheet.rows.length <= 1, action: () => deleteRowAt(r) },
+    ], x, y);
+  }
+  async function pasteFromClipboard() {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text) pasteTsvText(text);
+    } catch (e) {
+      showToast("Press Ctrl+V to paste here.");
+    }
+  }
+
+  // prompt modal (skin-styled) for column notes
+  function promptModal(o) {
+    return new Promise((resolve) => {
+      el.vossModalTitle.textContent = o.title;
+      el.vossModalBody.textContent = o.message || "";
+      el.vossModalBody.hidden = !o.message;
+      el.vossModalText.hidden = !o.multiline;
+      el.vossModalText.value = o.value || "";
+      el.vossModalActions.innerHTML = "";
+      const cancel = document.createElement("button");
+      cancel.type = "button"; cancel.className = "modal-btn"; cancel.textContent = "Cancel";
+      const ok = document.createElement("button");
+      ok.type = "button"; ok.className = "modal-btn primary"; ok.textContent = o.ok || "Save";
+      const done = (v) => { el.vossModalBackdrop.hidden = true; el.vossModalText.hidden = true; resolve(v); };
+      cancel.addEventListener("click", () => done(null));
+      ok.addEventListener("click", () => done(el.vossModalText.value));
+      el.vossModalText.onkeydown = (e) => {
+        if (e.key === "Escape") { e.preventDefault(); done(null); }
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); done(el.vossModalText.value); }
+      };
+      el.vossModalActions.append(cancel, ok);
+      el.vossModalActions.classList.add("is-row");
+      el.vossModalBackdrop.hidden = false;
+      el.vossModalText.focus();
+    });
+  }
+
+  // keyboard shortcuts sheet
+  const SHORTCUTS = [
+    ["Sheet notes", "Ctrl+Shift+N"], ["Filter rows", "Ctrl+Shift+F"], ["Find a sheet", "Ctrl+K"], ["Show or hide sheets", "Ctrl+B"],
+    ["Edit cell", "Enter / F2"], ["Move", "Arrow keys"], ["Next / previous cell", "Tab / Shift+Tab"], ["Clear cells", "Delete"],
+    ["Undo / redo", "Ctrl+Z / Ctrl+Y"], ["Copy / cut / paste", "Ctrl+C / Ctrl+X / Ctrl+V"], ["Save now", "Ctrl+S"],
+    ["New sheet / new folder", "Ctrl+N / Ctrl+Alt+N"], ["Duplicate sheet", "Ctrl+D"], ["Rename sheet", "F2 on the title"],
+    ["Zoom", "Ctrl++ / Ctrl+- / Ctrl+0"], ["Keyboard shortcuts", "?"], ["Close menu or dialog", "Esc"],
+  ];
+  function showShortcuts() {
+    el.vossModalTitle.textContent = "Keyboard shortcuts";
+    el.vossModalBody.hidden = false;
+    el.vossModalBody.innerHTML = "";
+    const dl = document.createElement("dl");
+    dl.className = "rw-keys";
+    SHORTCUTS.forEach(([a, k]) => {
+      const dt = document.createElement("dt"); dt.textContent = a;
+      const dd = document.createElement("dd"); const kb = document.createElement("kbd"); kb.textContent = k; dd.appendChild(kb);
+      dl.append(dt, dd);
+    });
+    el.vossModalBody.appendChild(dl);
+    el.vossModalActions.innerHTML = "";
+    const ok = document.createElement("button");
+    ok.type = "button"; ok.className = "modal-btn primary"; ok.textContent = "Done";
+    ok.addEventListener("click", () => { el.vossModalBackdrop.hidden = true; });
+    el.vossModalActions.append(ok);
+    el.vossModalActions.classList.add("is-row");
+    el.vossModalBackdrop.hidden = false;
+    ok.focus();
+  }
+
+  // rail search: find a sheet by name
+  function applyRailSearch() {
+    const q = state.railQuery.trim().toLowerCase();
+    el.sidebarTree.querySelectorAll(".sheet-item").forEach((it) => {
+      const name = (it.querySelector(".sheet-item-name") || it).textContent.toLowerCase();
+      it.hidden = !!q && name.indexOf(q) < 0;
+    });
+    el.sidebarTree.querySelectorAll(".folder-group").forEach((g) => {
+      const any = Array.from(g.querySelectorAll(".sheet-item")).some((it) => !it.hidden);
+      g.hidden = !!q && !any;
+      if (q) g.querySelectorAll(".sheet-item").forEach((it) => { if (!it.hidden) it.closest(".folder-group").hidden = false; });
+    });
+  }
+  el.railSearch.addEventListener("input", () => { state.railQuery = el.railSearch.value; applyRailSearch(); });
+  el.railSearch.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { el.railSearch.value = ""; state.railQuery = ""; applyRailSearch(); el.gridWrap.focus(); }
+  });
+  const _renderSidebar = renderSidebar;
+  renderSidebar = function () { _renderSidebar(); applyRailSearch(); };
+
+  // notes right-click: keep the shared spelling menu, add Hide sheet notes
+  if (window.RW) RW.spellIcons["Hide sheet notes"] = "note";
 
   loadTree();
 })();
