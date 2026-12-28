@@ -974,7 +974,10 @@
     el.noSheetsEmpty.hidden = true;
     recompute();
     if (window.RCNotes) RCNotes.paint(true);
+    // Narrow windows (<= 760px): notes start collapsed so the sheet title and grid keep their room.
+    if (window.RCNotes && notesNarrow()) RCNotes.setOpen(false);
     syncNotesButton();
+    syncNotesScrim();
     setSaveStatus("saved");
     renderSidebar();
     renderAll();
@@ -2944,7 +2947,9 @@
       if (e.key === "Escape") { el.vossModalBackdrop.hidden = true; return; }
     }
     if (e.key === "Escape") {
+      const menuWasOpen = !el.ctxMenu.hidden || !el.typePopover.hidden || !el.tintPopover.hidden || !el.sortPopover.hidden || !el.tagPopover.hidden;
       closeAllPopovers();
+      if (!menuWasOpen && notesNarrow() && closeNotesOverlay()) { el.gridWrap.focus(); return; }
       if (isNarrow()) closeDrawer();
       return;
     }
@@ -3053,6 +3058,19 @@
   el.vossModalText = $("vossModalText");
 
   function notesOff() { return !state.sheet || state.notesState === "taken"; }
+  function notesNarrow() { return window.innerWidth <= 760; }
+  function syncNotesScrim() {
+    const scrim = $("notesScrim");
+    if (!scrim) return;
+    scrim.hidden = !(notesNarrow() && window.RCNotes && RCNotes.isOpen() && !notesOff());
+  }
+  function closeNotesOverlay() {
+    if (!window.RCNotes || !RCNotes.isOpen()) return false;
+    RCNotes.setOpen(false);
+    syncNotesButton();
+    syncNotesScrim();
+    return true;
+  }
 
   function syncNotesButton() {
     const off = notesOff();
@@ -3071,6 +3089,7 @@
     const open = !RCNotes.isOpen();
     RCNotes.setOpen(open);
     syncNotesButton();
+    syncNotesScrim();
     if (open && focus !== false) RCNotes.focus();
     else if (!open) el.gridWrap.focus();
   }
@@ -3098,6 +3117,8 @@
   }
   el.notesToggle.addEventListener("click", () => toggleNotes(true));
   el.notesClose.addEventListener("click", () => toggleNotes(false));
+  $("notesScrim").addEventListener("click", () => { if (closeNotesOverlay()) el.gridWrap.focus(); });
+  window.addEventListener("resize", syncNotesScrim);
 
   // undo/redo must also refresh the notes pane
   const _renderAll = renderAll;

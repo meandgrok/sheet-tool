@@ -405,3 +405,20 @@ html body .rw-overflow-btn.rw-overflow-btn[aria-expanded="true"] { background: v
   .rw-title-row .saved-text { display: none; }
   .rw-title-row .saved-badge { min-width: 0; padding: 0; }
 }
+
+/* ===== narrow notes slide-over (<= 760px) 20261228 ===== */
+.notes-scrim { position: absolute; inset: 0; z-index: 26; background: rgba(10, 12, 18, 0.42); }
+:root[data-scheme="light"] .notes-scrim { background: rgba(60, 50, 30, 0.22); }
+@media (max-width: 760px) {
+  .notes.notes-rail:not([hidden]) {
+    position: absolute; top: 0; right: 0; bottom: 0;
+    width: min(320px, calc(100% - 64px)); flex: none;
+    z-index: 28;
+    border-left: 1px solid var(--lux-rim);
+    box-shadow: -18px 0 44px rgba(0, 0, 0, 0.38);
+    animation: notes-slide-in 180ms ease;
+  }
+  :root[data-scheme="light"] .notes.notes-rail:not([hidden]) { box-shadow: -16px 0 38px rgba(30, 26, 18, 0.18); }
+}
+@keyframes notes-slide-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .notes.notes-rail { animation: none !important; } }
