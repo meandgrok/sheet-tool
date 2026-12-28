@@ -15,5 +15,6 @@
   "producer_id": "cc",
   "producer": "CC",
   "producer_chip": "cc",
-  "category": "Rose Suite"
+  "category": "Rose Suite",
+  "version": "0.1.1"
 }
