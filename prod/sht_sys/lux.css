@@ -112,13 +112,19 @@ header.rw-win-bar::before { content: ""; position: absolute; top: 0; left: 0; ri
 .rw-filter:focus-within input { width: 170px; }
 
 /* sheet notes pane */
-.notes { flex: 0 0 auto; display: flex; flex-direction: column; max-height: 38%; margin: 10px 22px 0; border: 1px solid var(--lux-soft); border-radius: 12px; background: var(--dex-role-card, var(--voss-paper-soft)); color: var(--lux-ink); overflow: hidden; }
-.notes-head { display: flex; align-items: center; gap: 10px; padding: 6px 8px 4px 16px; }
+.notes.notes-rail { flex: 0 0 320px; width: 320px; min-width: 0; display: flex; flex-direction: column; margin: 0; border: 0; border-left: 1px solid var(--lux-soft); border-radius: 0; background: var(--lux-panel); color: var(--lux-ink); overflow: hidden; animation: notes-rail-in 180ms ease; }
+@keyframes notes-rail-in { from { flex-basis: 0; width: 0; opacity: 0; } to { flex-basis: 320px; width: 320px; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .notes.notes-rail { animation: none; } }
+@media (max-width: 899px) { .notes.notes-rail { flex-basis: 280px; width: 280px; } }
+.notes-head { display: flex; align-items: flex-start; gap: 8px; padding: 14px 12px 10px 22px; border-bottom: 1px solid var(--lux-soft); }
+.notes-head-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-top: 4px; }
+.notes-head .notes-close { margin-top: 0; }
 .notes-title { font: 600 11px var(--lux-font); letter-spacing: 0.08em; text-transform: uppercase; color: var(--lux-mute); }
-.notes-hint { font: 11px var(--lux-font); color: var(--lux-mute); margin-left: auto; }
+.notes-hint { font: 11px var(--lux-font); color: var(--lux-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notes-title { white-space: nowrap; }
 .notes-close { width: 26px; height: 26px; }
 .notes-close .rw-ic { width: 14px; height: 14px; }
-.notes .flow { outline: none; overflow: auto; padding: 2px 16px 12px; font: 14px/1.55 Georgia, "Palatino Linotype", Palatino, serif; min-height: 3.2em; color: var(--lux-ink); }
+.notes .flow { flex: 1 1 auto; outline: none; overflow: auto; padding: 18px 22px 28px; font: 14.5px/1.6 Georgia, "Palatino Linotype", Palatino, serif; min-height: 3.2em; color: var(--lux-ink); }
 .notes .flow h1, .notes .flow h2, .notes .flow h3 { margin: 0.4em 0 0.3em; line-height: 1.25; }
 .notes .flow h1 { font-size: 1.3rem; }
 .notes .flow h2 { font-size: 1.15rem; }

@@ -1007,6 +1007,11 @@
       el.bcSlash.hidden = true;
     }
     el.bcSheet.textContent = state.activeTitle;
+    // HIG: the top bar and window title always start with the app name: "roseCELL · <sheet>"
+    const winTitle = state.activeRel && state.activeTitle ? "roseCELL · " + state.activeTitle : "roseCELL";
+    const winTitleEl = document.querySelector(".rw-win-title");
+    if (winTitleEl && winTitleEl.textContent !== winTitle) winTitleEl.textContent = winTitle;
+    if (document.title !== winTitle) document.title = winTitle;
   }
 
   function colTypePillMeta(col) {

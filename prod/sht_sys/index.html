@@ -142,16 +142,6 @@
           </div>
         </div>
 
-        <!-- Whole-sheet notes (restored): rendered markdown, written in place -->
-        <section class="notes" id="notes" hidden aria-label="Sheet notes">
-          <div class="notes-head">
-            <span class="notes-title">Sheet notes</span>
-            <span class="notes-hint"># heading · - bullet · **bold** · *italic*</span>
-            <button type="button" class="rw-action-btn notes-close" id="notesClose" data-tip="Hide sheet notes" data-key="Ctrl+Shift+N" aria-label="Hide sheet notes"><svg class="rw-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></svg></button>
-          </div>
-          <div class="flow" id="notesFlow" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Notes about this sheet"></div>
-        </section>
-
         <!-- Ledger Grid Wrap -->
         <div class="grid-wrap" id="gridWrap" tabindex="0">
           <table class="ledger" id="ledgerTable"></table>
@@ -167,6 +157,17 @@
           </div>
         </div>
       </main>
+          <!-- Whole-sheet notes (restored): rendered markdown, written in place -->
+          <aside class="notes notes-rail" id="notes" hidden aria-label="Sheet notes">
+            <div class="notes-head">
+              <div class="notes-head-text">
+                <span class="notes-title">Sheet Notes</span>
+                <span class="notes-hint"># heading · - bullet · **bold** · *italic*</span>
+              </div>
+              <button type="button" class="rw-action-btn notes-close" id="notesClose" data-tip="Hide sheet notes" data-key="Ctrl+Shift+N" aria-label="Hide sheet notes"><svg class="rw-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></svg></button>
+            </div>
+            <div class="flow" id="notesFlow" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Notes about this sheet"></div>
+          </aside>
     </div>
 
     <!-- Status Bar (28px) -->
