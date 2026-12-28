@@ -205,3 +205,53 @@ html[data-rosewood-hosted="true"] .voss-toast.rw-toast { top: 12px; }
 /* Option 1: the Pocket Ledger status bar is removed; the filter count sits quietly beside Filter rows */
 .status-bar { display: none !important; }
 .rw-filter-count { font: 11.5px var(--lux-font); color: var(--lux-mute); white-space: nowrap; padding: 0 4px; }
+
+/* Luxury pass: quiet formatting strip + unified formula bar (Kitten 20261227) */
+:root { --rc-hair: color-mix(in srgb, var(--lux-ink) 14%, transparent); --rc-brass: #7C6238; }
+:root[data-dsc-skin] { --rc-hair: color-mix(in srgb, var(--dex-role-ink) 13%, transparent); --rc-brass: #C9A566; }
+:root[data-dsc-skin][data-scheme="dark"] { --rc-brass: #D8B878; }
+:root[data-dsc-skin][data-scheme="light"] { --rc-brass: #6F5732; }
+
+.toolbar .tb-group { gap: 4px; }
+.toolbar .tb-key {
+  height: 30px; border-radius: 8px; border: 1px solid transparent; background: transparent; box-shadow: none;
+  color: var(--lux-ink); font: 500 12.5px var(--lux-font); transform: none;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.toolbar .tb-key.icon-only { width: 30px; }
+.toolbar .tb-key:hover:not(:disabled) { background: var(--lux-hover); border-color: var(--rc-hair); }
+.toolbar .tb-key:focus-visible { outline: none; border-color: var(--lux-rim); }
+.toolbar .tb-key.pressed, .toolbar .tb-key[aria-expanded="true"] { background: var(--lux-select); border-color: var(--lux-rim); color: var(--lux-ink); box-shadow: none; transform: none; }
+.toolbar .tb-key:disabled { opacity: 0.4; }
+.toolbar .tb-chev { color: var(--lux-mute); font-size: 9px; }
+.toolbar .type-chip-mini { background: transparent !important; padding: 0; font-weight: 600; color: var(--lux-mute) !important; }
+.toolbar .tb-div { height: 16px; background: var(--rc-hair); margin: 0 4px; }
+
+/* tint: monochrome droplet in the shared Rosewood icon language */
+.toolbar .tint-dot { width: 16px; height: 16px; border: 0; border-radius: 0; background: none; color: var(--lux-ink); display: block; }
+
+/* filter + selection stats: same quiet hairline pill */
+.rw-filter { height: 30px; border-radius: 8px; border: 1px solid var(--rc-hair); background: transparent; }
+.rw-filter:hover { background: var(--lux-hover); }
+.rw-filter:focus-within { background: var(--lux-field); border-color: var(--lux-rim); }
+.toolbar .stat-chip { height: 30px; border-radius: 8px; border: 1px solid var(--rc-hair); background: transparent; color: var(--lux-mute) !important; font: 500 11.5px var(--lux-font); }
+.toolbar .stat-chip strong { color: var(--lux-ink); font-weight: 600; }
+
+/* formula bar: one unified sleek strip */
+.formula-bar { height: 42px; min-height: 42px; padding: 5px 22px 6px; gap: 0; background: transparent; border-bottom: 1px solid var(--lux-soft); }
+.formula-bar .cell-addr {
+  height: 30px; width: 58px; border-radius: 8px 0 0 8px; border: 1px solid var(--rc-hair); border-right: 0;
+  background: color-mix(in srgb, var(--lux-ink) 4%, transparent); box-shadow: none;
+  font: 500 12px var(--voss-font-mono, ui-monospace, monospace); color: var(--lux-mute);
+}
+.formula-bar .cell-addr:focus { outline: none; color: var(--lux-ink); }
+.formula-bar .fx-well {
+  height: 30px; border-radius: 0 8px 8px 0; border: 1px solid var(--rc-hair); background: transparent; box-shadow: none;
+  padding: 0 8px 0 0; gap: 0;
+}
+.formula-bar .fx-well:focus-within { border-color: var(--lux-rim); }
+.formula-bar .fx-badge {
+  height: 30px; padding: 0 10px 0 11px; margin-right: 8px; border-radius: 0; background: transparent !important;
+  border-right: 1px solid var(--rc-hair); color: var(--rc-brass) !important;
+  font: italic 500 13px Georgia, "Palatino Linotype", Palatino, serif;
+}
