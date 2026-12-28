@@ -156,10 +156,11 @@
     kind = toastKind(msg, kind);
     try {
       document.dispatchEvent(new CustomEvent("rw:toast", { detail: { rom: "cc.sht", text: msg, kind: kind } }));
-      if (window.parent && window.parent !== window) window.parent.postMessage({ type: "rosewood:toast", rom: "cc.sht", message: msg, kind: kind }, "*");
+      if (window.parent && window.parent !== window) window.parent.postMessage({ type: "rosewood:toast", rom: "cc.sht", source: "roseCELL", message: msg, kind: kind }, "*");
     } catch (err) {}
     // Hosted: Rosewood OS paints the one toast from the message above; never draw a second one here.
-    if (isHosted()) {
+    // Undo toasts keep their local Undo button.
+    if (isHosted() && !undoFn) {
       clearTimeout(state.toastTimer);
       el.vossToast.hidden = true;
       state.toastUndoFn = null;
