@@ -321,3 +321,87 @@ html body .rw-overflow-btn.rw-overflow-btn[aria-expanded="true"] { background: v
 :root[data-dsc-skin][data-scheme="light"] .type-popover .step-btn:disabled { color: color-mix(in srgb, var(--dex-role-ink) 68%, var(--dex-role-pop, #FAF7F0)); }
 :root[data-dsc-skin] .type-popover .unit-input::placeholder { color: var(--lux-mute); opacity: 1; }
 :root[data-dsc-skin][data-scheme="light"] .type-popover .unit-input::placeholder { color: color-mix(in srgb, var(--dex-role-ink) 68%, var(--dex-role-pop, #FAF7F0)); }
+
+/* ===== roseCELL overnight polish 20261228 ===== */
+
+/* 3 · Collapsed Sidebar Rail: a slim 47px strip; the one toggle (#railShut) keeps its spot */
+.sidebar-head.rw-rail-top { position: relative; padding-left: 48px; min-height: 51px; box-sizing: border-box; }
+.sidebar-head .rw-rail-toggle { position: absolute; left: 8px; top: 11px; z-index: 2; }
+.rw-canvas-head .rail-show { display: none !important; }
+.sidebar { transition: width 160ms ease, min-width 160ms ease; }
+.app-shell.is-rail-shut .sidebar {
+  margin-left: 0;
+  width: 47px;
+  min-width: 47px;
+  transform: none;
+  overflow: hidden;
+}
+.app-shell.is-rail-shut .sidebar .rw-rail-search,
+.app-shell.is-rail-shut .sidebar .sidebar-tree,
+.app-shell.is-rail-shut .sidebar .sidebar-footer,
+.app-shell.is-rail-shut .sidebar .sidebar-label,
+.app-shell.is-rail-shut .sidebar .sidebar-count { display: none !important; }
+.app-shell.is-rail-shut .sidebar .sidebar-head.rw-rail-top { padding-left: 48px; }
+
+@media (max-width: 899px) {
+  /* collapsed: the strip stays in the layout beside the grid */
+  .sidebar,
+  .sidebar:not(.drawer-open) {
+    position: relative;
+    top: auto;
+    bottom: auto;
+    left: auto;
+    transform: none;
+    width: 47px;
+    min-width: 47px;
+    box-shadow: none;
+  }
+  .sidebar:not(.drawer-open) .rw-rail-search,
+  .sidebar:not(.drawer-open) .sidebar-tree,
+  .sidebar:not(.drawer-open) .sidebar-footer,
+  .sidebar:not(.drawer-open) .sidebar-label,
+  .sidebar:not(.drawer-open) .sidebar-count { display: none !important; }
+  /* open: slide over the grid, toggle still at the same spot */
+  .sidebar.drawer-open {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 240px;
+    min-width: 240px;
+    transform: none;
+    z-index: 30;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38);
+  }
+  :root[data-scheme="light"] .sidebar.drawer-open { box-shadow: 0 16px 38px rgba(30, 26, 18, 0.18); }
+  .drawer-scrim { position: absolute; inset: 0; z-index: 25; }
+}
+
+/* 4 · Tint, Align, Sort stay reachable on narrow windows by wrapping the quiet toolbar */
+@media (max-width: 759px) {
+  .tb-secondary { display: inline-flex; }
+  .tb-overflow-btn { display: none; }
+  .toolbar { height: auto; flex-wrap: wrap; row-gap: 6px; padding-top: 7px; padding-bottom: 7px; padding-left: 12px; padding-right: 12px; }
+  .toolbar .tb-group { flex-wrap: wrap; row-gap: 6px; }
+  .toolbar .tb-right { flex: 0 1 auto; min-width: 0; }
+  .toolbar .rw-filter { min-width: 0; }
+  .toolbar .rw-filter input { width: 96px; max-width: 100%; }
+}
+@media (max-width: 480px) {
+  .toolbar .tb-right { margin-left: 0; }
+  .toolbar .rw-filter input, .toolbar .rw-filter:focus-within input { width: 110px; }
+}
+
+/* 7 · the active sheet title gets breathing room at phone width */
+@media (max-width: 480px) {
+  .rw-canvas-head { padding: 12px 12px 8px; gap: 8px; }
+  .rw-canvas-actions { gap: 4px; }
+  .rw-notes-btn { padding: 0 8px; }
+  .rw-title-row { gap: 8px; }
+  .rw-sheet-title { flex: 0 1 auto; min-width: 0; }
+}
+@media (max-width: 480px) {
+  /* keep the saved dot (its tooltip still says the state); the words would crowd the sheet title */
+  .rw-title-row .saved-text { display: none; }
+  .rw-title-row .saved-badge { min-width: 0; padding: 0; }
+}

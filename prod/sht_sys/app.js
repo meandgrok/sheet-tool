@@ -140,11 +140,31 @@
     return r.json();
   }
 
-  function showToast(msg, undoFn) {
+  function isHosted() {
+    return document.documentElement.getAttribute("data-rw-framed") === "true" ||
+      document.documentElement.getAttribute("data-rosewood-hosted") === "true";
+  }
+  function toastKind(msg, kind) {
+    if (kind) return kind;
+    const m = String(msg || "");
+    if (/^could not\b|\bfailed\b|\bcouldn't\b/i.test(m)) return "error";
+    if (/^press ctrl\+v/i.test(m)) return "warn";
+    if (/^(saved|exported|duplicated|deleted|moved)\b/i.test(m)) return "success";
+    return "info";
+  }
+  function showToast(msg, undoFn, kind) {
+    kind = toastKind(msg, kind);
     try {
-      document.dispatchEvent(new CustomEvent("rw:toast", { detail: { rom: "cc.sht", text: msg, kind: "info" } }));
-      if (window.parent && window.parent !== window) window.parent.postMessage({ type: "rosewood:toast", rom: "cc.sht", message: msg, kind: "info" }, "*");
+      document.dispatchEvent(new CustomEvent("rw:toast", { detail: { rom: "cc.sht", text: msg, kind: kind } }));
+      if (window.parent && window.parent !== window) window.parent.postMessage({ type: "rosewood:toast", rom: "cc.sht", message: msg, kind: kind }, "*");
     } catch (err) {}
+    // Hosted: Rosewood OS paints the one toast from the message above; never draw a second one here.
+    if (isHosted()) {
+      clearTimeout(state.toastTimer);
+      el.vossToast.hidden = true;
+      state.toastUndoFn = null;
+      return;
+    }
     clearTimeout(state.toastTimer);
     el.vossToastMsg.textContent = msg;
     state.toastUndoFn = undoFn || null;
@@ -175,7 +195,8 @@
     el.btnTint.setAttribute("aria-expanded", "false");
     el.btnSort.setAttribute("aria-expanded", "false");
     if (el.btnOverflow) el.btnOverflow.setAttribute("aria-expanded", "false");
-    if (el.btnMore && !el.ctxMenu.hidden) el.btnMore.setAttribute("aria-expanded", "false");
+    if (el.btnMore) el.btnMore.setAttribute("aria-expanded", "false");
+    if (cartBtn) cartBtn.setAttribute("aria-expanded", "false");
     if (state.ctxRowEl) {
       state.ctxRowEl.classList.remove("rclick-target");
       state.ctxRowEl = null;
@@ -677,7 +698,7 @@
         await loadTree();
         renderBreadcrumb();
       } else {
-        showToast((res && res.error) || "Could not rename folder");
+        showToast((res && res.error) || "Could not rename folder", null, "error");
         renderSidebar();
       }
     }
@@ -718,7 +739,7 @@
         await loadTree();
         renderBreadcrumb();
       } else {
-        showToast((res && res.error) || "Could not rename sheet");
+        showToast((res && res.error) || "Could not rename sheet", null, "error");
         renderSidebar();
       }
     }
@@ -741,7 +762,7 @@
       text: blankCsv,
     });
     if (!res || !res.ok) {
-      showToast((res && res.error) || "Could not create sheet");
+      showToast((res && res.error) || "Could not create sheet", null, "error");
       return;
     }
     await loadTree(res.rel);
@@ -758,7 +779,7 @@
       name: "Untitled Folder",
     });
     if (!res || !res.ok) {
-      showToast((res && res.error) || "Could not create folder");
+      showToast((res && res.error) || "Could not create folder", null, "error");
       return;
     }
     await loadTree();
@@ -770,7 +791,7 @@
   async function moveSheetToFolder(sheetRel, targetFolderRel, targetFolderName) {
     const res = await apiPost("/api/move", { c: state.cid, rel: sheetRel, folder: targetFolderRel });
     if (!res || !res.ok) {
-      showToast((res && res.error) || "Could not move sheet");
+      showToast((res && res.error) || "Could not move sheet", null, "error");
       return;
     }
     if (res.same) return;
@@ -787,7 +808,7 @@
   async function duplicateSheetByRel(sheetRel) {
     const res = await apiPost("/api/duplicate", { c: state.cid, rel: sheetRel });
     if (!res || !res.ok) {
-      showToast((res && res.error) || "Could not duplicate sheet");
+      showToast((res && res.error) || "Could not duplicate sheet", null, "error");
       return;
     }
     await loadTree(res.rel);
@@ -798,7 +819,7 @@
     const folder = findFolderForRel(sheetItem.rel);
     const res = await apiPost("/api/delete", { c: state.cid, rel: sheetItem.rel });
     if (!res || !res.ok) {
-      showToast((res && res.error) || "Could not delete sheet");
+      showToast((res && res.error) || "Could not delete sheet", null, "error");
       return;
     }
     const wasActive = state.activeRel === sheetItem.rel;
@@ -910,7 +931,7 @@
     }
     const res = await apiGet("/api/sheet?c=" + encodeURIComponent(state.cid) + "&rel=" + encodeURIComponent(rel));
     if (!res || !res.ok) {
-      showToast((res && res.error) || "Could not open sheet");
+      showToast((res && res.error) || "Could not open sheet", null, "error");
       return;
     }
     state.activeRel = rel;
@@ -2668,8 +2689,12 @@
   function syncRailButtons() {
     const open = railIsOpen();
     el.railShut.setAttribute("aria-expanded", open ? "true" : "false");
+    el.railShut.setAttribute("data-tip", open ? "Hide sheets" : "Show sheets");
+    el.railShut.setAttribute("aria-label", open ? "Hide sheets" : "Show sheets");
     el.drawerToggle.setAttribute("aria-expanded", open ? "true" : "false");
-    el.drawerToggle.hidden = open;
+    // One rail toggle (#railShut) stays in the same spot in the slim collapsed strip.
+    el.drawerToggle.hidden = true;
+    document.getElementById("appShell").classList.toggle("is-rail-shut", !open);
   }
   function openDrawer() {
     if (isNarrow()) {
@@ -2708,6 +2733,7 @@
   el.drawerToggle.addEventListener("click", () => toggleRail());
   el.railShut = $("railShut");
   el.btnMore = $("btnMore");
+  el.cartBtn = $("cartBtn");
   el.railShut.addEventListener("click", () => toggleRail());
   try { if (localStorage.getItem("rosecell.railShut") === "1") { state.railShut = true; document.getElementById("appShell").classList.add("is-rail-shut"); } } catch (e) {}
   syncRailButtons();
@@ -2841,11 +2867,20 @@
     scheduleSave();
   });
 
+  function syncSortClear() {
+    const clear = el.sortPopover.querySelector('[data-sort="clear"]');
+    if (!clear) return;
+    const active = !!state.sortState;
+    clear.hidden = !active;
+    const div = clear.previousElementSibling;
+    if (div && div.classList.contains("ctx-div")) div.hidden = !active;
+  }
   el.btnSort.addEventListener("click", (e) => {
     e.stopPropagation();
     if (!el.sortPopover.hidden) { closeAllPopovers(); return; }
     closeAllPopovers();
     el.btnSort.setAttribute("aria-expanded", "true");
+    syncSortClear();
     positionPopover(el.sortPopover, el.btnSort.getBoundingClientRect(), false);
   });
   el.sortPopover.querySelectorAll("[data-sort]").forEach((btn) => {

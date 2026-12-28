@@ -5,6 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>roseCELL</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <script>
+    /* Hosted inside Rosewood OS (iframe): the host draws the one top bar, so mark the page before first paint. */
+    (function () {
+      var framed = false;
+      try { framed = window.self !== window.top; } catch (e) { framed = true; }
+      if (framed) {
+        document.documentElement.setAttribute("data-rw-framed", "true");
+        document.documentElement.setAttribute("data-rosewood-hosted", "true");
+      }
+    })();
+    /* Text-entry fields keep the browser's own right-click menu, so spellcheck suggestions work.
+       Runs first (capture, before the shared spelling menu) and never cancels the event. */
+    window.addEventListener("contextmenu", function (e) {
+      var t = e.target;
+      if (t && t.nodeType !== 1) t = t.parentElement;
+      if (t && t.closest && t.closest('input, textarea, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]')) {
+        e.stopImmediatePropagation();
+      }
+    }, true);
+  </script>
   <link rel="stylesheet" href="app.css?v=12" />
   <link rel="stylesheet" href="lux.css?v=1" />
   <script src="/skins/dsc-load.js?v=5" data-rom="cc.sht" data-pick data-default="native"></script>
