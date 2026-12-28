@@ -156,7 +156,8 @@
     kind = toastKind(msg, kind);
     try {
       document.dispatchEvent(new CustomEvent("rw:toast", { detail: { rom: "cc.sht", text: msg, kind: kind } }));
-      if (window.parent && window.parent !== window) window.parent.postMessage({ type: "rosewood:toast", rom: "cc.sht", source: "roseCELL", message: msg, kind: kind }, "*");
+      // Undo toasts keep their local Undo button, so they only reach the Mira session log (no second host toast).
+      if (window.parent && window.parent !== window) window.parent.postMessage({ type: undoFn ? "rosewood:log" : "rosewood:toast", rom: "cc.sht", source: "roseCELL", message: msg, kind: kind }, "*");
     } catch (err) {}
     // Hosted: Rosewood OS paints the one toast from the message above; never draw a second one here.
     // Undo toasts keep their local Undo button.
