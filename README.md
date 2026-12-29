@@ -1,4 +1,8 @@
-![SHEET](header.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/banner/rosecell-banner-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/banner/rosecell-banner-light.png">
+  <img alt="roseCELL: A small, tidy spreadsheet that keeps your notes beside your tables." src="docs/banner/rosecell-banner-light.png" width="100%">
+</picture>
 
 # SHEET · cc.sht
 
