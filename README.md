@@ -16,6 +16,12 @@ file beside it: YAML front matter holds the column types, widths, decimal
 places, and column notes, and the rest of the file is the sheet's notes as
 Markdown, shown with a Markdown renderer.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/rosecell-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/rosecell-light.png">
+  <img alt="roseCELL showing a cottage garden planner spreadsheet with plants, locations, blooming months, and notes." src="docs/screenshots/rosecell-light.png" width="100%">
+</picture>
+
 The name still carries "(working name)" in the app's title bar; it is kept as
 it is in the source for now.
 
